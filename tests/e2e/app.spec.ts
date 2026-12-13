@@ -55,13 +55,21 @@ test("list syncs between two signed-in sessions", async ({ browser }) => {
   await taylorPage.goto("/family");
   await taylorPage.getByRole("link", { name: /Walmart/ }).click();
   await expect(sethPage.locator("html")).toHaveAttribute("data-list-sync", "subscribed", { timeout: 8000 });
+  await expect(taylorPage.locator("html")).toHaveAttribute("data-list-sync", "subscribed", { timeout: 8000 });
   const item = `Oat milk ${Date.now().toString().slice(-4)}`;
   await taylorPage.getByLabel("New list item").fill(item);
+  const added = taylorPage.waitForResponse(
+    (response) => response.url().includes("/rest/v1/list_items") && response.request().method() === "POST",
+  );
   await taylorPage.getByRole("button", { name: "Add item" }).click();
-  await expect(taylorPage.getByText(item)).toBeVisible();
+  expect((await added).ok()).toBeTruthy();
   await expect(sethPage.getByText(item)).toBeVisible({ timeout: 2000 });
+  const checked = sethPage.waitForResponse(
+    (response) => response.url().includes("/rest/v1/list_items") && response.request().method() === "PATCH",
+  );
   await sethPage.getByRole("button", { name: `Check ${item}` }).click();
-  await expect(taylorPage.getByText(/Checked by Seth/).first()).toBeVisible({ timeout: 2000 });
+  expect((await checked).ok()).toBeTruthy();
+  await expect(taylorPage.getByText(new RegExp(`Checked by Seth`)).first()).toBeVisible({ timeout: 2000 });
   await seth.close();
   await taylor.close();
 });
