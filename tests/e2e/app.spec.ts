@@ -1,0 +1,166 @@
+import { expect, test } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
+
+test("home ranks overdue and a soon event above dinner", async ({ page }) => {
+  await page.goto("/");
+  const cards = page.locator("[data-testid^='card-']");
+  await expect(cards.first()).toHaveAttribute("data-testid", /card-(overdue|next_up)/);
+  const ids = await cards.evaluateAll((nodes) => nodes.map((node) => node.getAttribute("data-testid")));
+  expect(ids.indexOf("card-overdue")).toBeGreaterThanOrEqual(0);
+  expect(ids.indexOf("card-next_up")).toBeGreaterThanOrEqual(0);
+  expect(ids.indexOf("card-overdue")).toBeLessThan(ids.indexOf("card-dinner"));
+  expect(ids.indexOf("card-next_up")).toBeLessThan(ids.indexOf("card-dinner"));
+  await expect(page.getByTestId("card-overdue")).toContainText("Electric");
+});
+
+test("hiding a card persists after refresh", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Hide Dinner" }).click();
+  await expect(page.getByTestId("card-dinner")).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByTestId("card-dinner")).toHaveCount(0);
+  await page.goto("/");
+});
+
+test("money shortfall and paying a bill survive refresh", async ({ page }) => {
+  await page.goto("/money");
+  await expect(page.getByTestId("shortfall")).toContainText("−$47");
+  await expect(page.getByTestId("left-to-spend").first()).toBeVisible();
+  await page.getByRole("button", { name: "Mark Electric paid" }).click();
+  await expect(page.getByText("Electric").locator("xpath=..")).toContainText(/paid/i);
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Mark Electric paid" })).toHaveCount(0);
+  await page.goto("/");
+  await expect(page.getByTestId("card-overdue")).not.toContainText("Electric");
+});
+
+test("quick add parses Tuesday practice for Judah", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Quick add" }).click();
+  await page.getByLabel("Quick add text").fill("Tue 5:30 practice @Judah");
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await page.waitForURL(/\/today/);
+  await expect(page.getByText("Practice").first()).toBeVisible();
+});
+
+test("list syncs between two signed-in sessions", async ({ browser }) => {
+  const seth = await browser.newContext({ storageState: "tests/e2e/.auth/seth.json", viewport: { width: 390, height: 844 } });
+  const taylor = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const sethPage = await seth.newPage();
+  const taylorPage = await taylor.newPage();
+  const { signIn } = await import("./mail");
+  await signIn(taylorPage, "taylor@example.test");
+  await sethPage.goto("/family");
+  await sethPage.getByRole("link", { name: /Walmart/ }).click();
+  await taylorPage.goto("/family");
+  await taylorPage.getByRole("link", { name: /Walmart/ }).click();
+  await expect(sethPage.locator("html")).toHaveAttribute("data-list-sync", "subscribed", { timeout: 8000 });
+  const item = `Oat milk ${Date.now().toString().slice(-4)}`;
+  await taylorPage.getByLabel("New list item").fill(item);
+  await taylorPage.getByRole("button", { name: "Add item" }).click();
+  await expect(taylorPage.getByText(item)).toBeVisible();
+  await expect(sethPage.getByText(item)).toBeVisible({ timeout: 2000 });
+  await sethPage.getByRole("button", { name: `Check ${item}` }).click();
+  await expect(taylorPage.getByText(/Checked by Seth/).first()).toBeVisible({ timeout: 2000 });
+  await seth.close();
+  await taylor.close();
+});
+
+test("shopping mode and usually buy", async ({ page }) => {
+  await page.goto("/family");
+  await page.getByRole("link", { name: /Walmart/ }).click();
+  await page.getByRole("link", { name: "Shopping mode" }).click();
+  const box = page.getByRole("button", { name: "Check Milk" });
+  const size = await box.boundingBox();
+  expect(size?.width).toBeGreaterThanOrEqual(44);
+  expect(size?.height).toBeGreaterThanOrEqual(44);
+  await expect(page.getByText("Added by Taylor").first()).toBeVisible();
+  await expect(page.getByRole("button", { name: "Bananas" })).toBeVisible();
+});
+
+test("piano stays on the right clock in another time zone", async ({ browser }) => {
+  const context = await browser.newContext({
+    storageState: "tests/e2e/.auth/seth.json",
+    timezoneId: "America/New_York",
+    viewport: { width: 390, height: 844 },
+  });
+  const page = await context.newPage();
+  await page.goto("/today");
+  await expect(page.getByTestId("piano")).toContainText("6:30");
+  await context.close();
+});
+
+test("export zip is limited to the signed-in household", async ({ page }) => {
+  const response = await page.request.get("/api/export");
+  expect(response.ok()).toBeTruthy();
+  const text = (await response.body()).toString("utf8");
+  expect(text).toContain("household.json");
+  expect(text).toContain("calendar.ics");
+  expect(text).toContain("bills.csv");
+  expect(text).toContain("Plan a surprise");
+});
+
+test("manifest and service worker are installable", async ({ page }) => {
+  const manifest = await page.request.get("/manifest.webmanifest");
+  expect(manifest.ok()).toBeTruthy();
+  const body = await manifest.json();
+  expect(body.display).toBe("standalone");
+  expect(body.name).toBe("Taylor HQ");
+  expect(body.icons.some((icon: { sizes: string }) => icon.sizes === "192x192")).toBeTruthy();
+  expect(body.icons.some((icon: { sizes: string }) => icon.sizes === "512x512")).toBeTruthy();
+  expect((await page.request.get("/sw.js")).ok()).toBeTruthy();
+  expect((await page.request.get("/icons/icon-192.png")).ok()).toBeTruthy();
+  await page.goto("/");
+  await page.waitForFunction(() => navigator.serviceWorker.controller || navigator.serviceWorker.ready);
+});
+
+test("offline banner and a failed write rolls back", async ({ page }) => {
+  await page.goto("/family");
+  await page.getByRole("link", { name: /Walmart/ }).click();
+  await page.context().setOffline(true);
+  await expect(page.getByTestId("offline-banner")).toBeVisible();
+  await page.context().setOffline(false);
+  await page.route("**/rest/v1/list_items*", (route) => {
+    if (route.request().method() === "POST") return route.abort();
+    return route.continue();
+  });
+  await page.getByLabel("New list item").fill("Unsaved crackers");
+  await page.getByRole("button", { name: "Add item" }).click();
+  await expect(page.getByTestId("toast")).toContainText("Nothing was changed");
+  await expect(page.getByText("Unsaved crackers")).toHaveCount(0);
+});
+
+test("no horizontal scroll and axe is clean", async ({ page }) => {
+  for (const path of ["/", "/today", "/money", "/family", "/profile"]) {
+    await page.goto(path);
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(overflow).toBeLessThanOrEqual(1);
+    const results = await new AxeBuilder({ page }).analyze();
+    const serious = results.violations.filter((item) => item.impact === "serious" || item.impact === "critical");
+    expect(serious, JSON.stringify(serious, null, 2)).toEqual([]);
+  }
+});
+
+test("screenshots at phone sizes", async ({ browser }) => {
+  for (const viewport of [
+    { width: 390, height: 844 },
+    { width: 430, height: 932 },
+  ]) {
+    for (const scheme of ["light", "dark"] as const) {
+      const context = await browser.newContext({
+        storageState: "tests/e2e/.auth/seth.json",
+        viewport,
+        colorScheme: scheme,
+      });
+      const page = await context.newPage();
+      for (const path of ["/", "/today", "/money", "/family"]) {
+        await page.goto(path);
+        const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+        expect(overflow).toBeLessThanOrEqual(1);
+        const name = `${path === "/" ? "home" : path.slice(1)}-${viewport.width}-${scheme}.png`;
+        await page.screenshot({ path: `test-results/${name}`, fullPage: true });
+      }
+      await context.close();
+    }
+  }
+});

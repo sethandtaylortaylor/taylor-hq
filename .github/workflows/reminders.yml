@@ -1,0 +1,14 @@
+name: Reminders
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+jobs:
+  dispatch:
+    if: ${{ secrets.APP_URL != '' && secrets.CRON_SECRET != '' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Dispatch due reminders
+        run: curl -fsS -X POST -H "authorization: Bearer ${{ secrets.CRON_SECRET }}" "${{ secrets.APP_URL }}/api/reminders/dispatch"

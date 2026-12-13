@@ -1,0 +1,20 @@
+# Changelog
+
+## 2026-12-13 — Phase 2: functional MVP (local stack, PR open)
+
+Seth approved the build the same day, with the two brief defaults: weekly backups are encrypted GitHub Actions artifacts kept 90 days, and sign-in during the build uses test-only `@example.test` addresses.
+
+- Next.js app: magic-link and passkey sign-in, household onboarding, one-time partner invite, Home cards, Today (day, week, month, agenda), chores, lists with realtime and shopping mode, Money paycheck view, Quick Add parser, inbox, profiles, export ZIP, and a PWA shell.
+- Supabase migration applied locally (the Phase 1 schema, plus grants, the private storage bucket, dinner text, profile notes, and idempotent `app.complete_task`). Synthetic seed for the Taylor household and a second household used by the isolation tests.
+- CI runs lint, types, unit tests, RLS, Playwright, a secret scan, and an encrypted backup restore. No Supabase or Vercel project was created in this run. Production steps are in `docs/DEPLOY.md`. The real-iPhone checks are in `docs/IPHONE-CHECKLIST.md`.
+
+## 2026-12-11 — Phase 1: design foundation (no code, no accounts, no spend)
+
+- Product concept, design system, information architecture, data model, schema, architecture, roadmap, and backlog.
+- Clickable prototype (synthetic data only). The canvas keeps its original title on purpose.
+- Seth chose the name **Taylor HQ**.
+
+## 2026-12-11 — Name and decisions
+
+- Recorded the Dec 11 decisions: Money as a tab, magic link then passkey, free weekly encrypted backup, calendar sync deferred.
+- Added the MVP build brief for the single approved run.

@@ -1,0 +1,27 @@
+name: Weekly backup
+
+on:
+  schedule:
+    - cron: "0 8 * * 1"
+  workflow_dispatch:
+
+jobs:
+  backup:
+    if: ${{ secrets.BACKUP_DATABASE_URL != '' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y age postgresql-client
+      - name: Encrypted dump
+        env:
+          DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+          BACKUP_AGE_RECIPIENT: ${{ secrets.BACKUP_AGE_RECIPIENT }}
+        run: bash scripts/backup.sh taylor-hq.sql.age
+      - uses: actions/upload-artifact@v4
+        with:
+          name: taylor-hq-backup
+          path: taylor-hq.sql.age
+          retention-days: 90
+      - name: Health ping
+        if: ${{ secrets.APP_URL != '' }}
+        run: curl -fsS "${{ secrets.APP_URL }}/api/health"
