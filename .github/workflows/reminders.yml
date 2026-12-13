@@ -7,8 +7,15 @@ on:
 
 jobs:
   dispatch:
-    if: ${{ secrets.APP_URL != '' && secrets.CRON_SECRET != '' }}
     runs-on: ubuntu-latest
     steps:
       - name: Dispatch due reminders
-        run: curl -fsS -X POST -H "authorization: Bearer ${{ secrets.CRON_SECRET }}" "${{ secrets.APP_URL }}/api/reminders/dispatch"
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          if [ -z "$APP_URL" ] || [ -z "$CRON_SECRET" ]; then
+            echo "Reminder secrets are not set yet. Skipping."
+            exit 0
+          fi
+          curl -fsS -X POST -H "authorization: Bearer $CRON_SECRET" "$APP_URL/api/reminders/dispatch"
