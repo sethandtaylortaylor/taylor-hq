@@ -27,7 +27,8 @@ test("money shortfall and paying a bill survive refresh", async ({ page }) => {
   await expect(page.getByTestId("shortfall")).toContainText("−$47");
   await expect(page.getByTestId("left-to-spend").first()).toBeVisible();
   await page.getByRole("button", { name: "Mark Electric paid" }).click();
-  await expect(page.getByText("Electric").locator("xpath=..")).toContainText(/paid/i);
+  await expect(page.locator("summary", { hasText: "Electric" }).first()).toContainText(/paid/i);
+  await expect(page.getByTestId("register").getByText("Electric").first()).toBeVisible();
   await page.reload();
   await expect(page.getByRole("button", { name: "Mark Electric paid" })).toHaveCount(0);
   await page.goto("/");
@@ -161,6 +162,8 @@ test("dates are friendly and edit controls stay tucked away", async ({ page }) =
   await expect(page.getByRole("button", { name: "Move Dinner up" })).toHaveCount(0);
   await page.goto("/today");
   await expect(page.getByRole("button", { name: "Delete" })).toHaveCount(0);
+  await expect(page.getByText("just this one")).toHaveCount(0);
+  await expect(page.getByText("Change this event only")).toHaveCount(0);
   await page.goto("/money");
   await expect(page.getByRole("button", { name: /^Paid$/ })).toHaveCount(0);
   const overlap = await page.evaluate(() => {
@@ -177,12 +180,38 @@ test("dates are friendly and edit controls stay tucked away", async ({ page }) =
 
 test("opening a row can delete an event", async ({ page }) => {
   await page.goto("/today");
-  const row = page.locator(".row-open").first();
-  const title = (await row.innerText()).split("\n")[0]?.trim() ?? "";
-  await row.click();
-  await page.getByRole("button", { name: "Delete" }).click();
-  await page.getByRole("button", { name: "Confirm" }).click();
+  const summary = page.locator("summary", { hasText: /^Edit / }).first();
+  const title = ((await summary.innerText()) ?? "").replace(/^Edit\s+/, "").trim();
+  await summary.click();
+  await page.getByRole("button", { name: `Delete ${title}` }).click();
   await expect(page.getByRole("button", { name: title, exact: true })).toHaveCount(0);
+});
+
+test("marking a bill paid adds a register payment and unchecking removes it", async ({ page }) => {
+  await page.goto("/money");
+  await page.getByRole("button", { name: "Mark Water paid" }).click();
+  const register = page.getByTestId("register");
+  await expect(register.getByText("Water").first()).toBeVisible();
+  await expect(register.getByText("Bill").first()).toBeVisible();
+  await expect(register).toContainText("−$62.00");
+  await page.getByRole("button", { name: "Mark Water unpaid" }).click();
+  await page.getByRole("button", { name: "Remove Water" }).click();
+  await expect(register.getByText("Water")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Mark Water paid" })).toBeVisible();
+});
+
+test("quick add previews a deposit and a payment", async ({ page }) => {
+  await page.goto("/");
+  await page.getByTestId("quick-add").click();
+  await page.getByLabel("Quick add text").fill("deposit 200");
+  await expect(page.getByTestId("quick-preview")).toContainText("Deposit");
+  await expect(page.getByTestId("quick-preview")).toContainText("$200");
+  await page.getByLabel("Quick add text").fill("$45 gas");
+  await expect(page.getByTestId("quick-preview")).toContainText("Payment");
+  await expect(page.getByTestId("quick-preview")).toContainText("Gas");
+  await page.getByLabel("Quick add text").fill("Water bill $62 Fri");
+  await expect(page.getByTestId("quick-preview")).toContainText("Bill");
+  await expect(page.getByTestId("quick-preview")).toContainText("Water");
 });
 
 test("screenshots at phone sizes", async ({ browser }) => {

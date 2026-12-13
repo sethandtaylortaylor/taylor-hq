@@ -65,8 +65,11 @@ export function cashflow(input: CashflowInput): CashflowResult {
     .filter((paycheck) => paycheck.status === "expected" && paycheck.expectedDate > input.asOf)
     .slice()
     .sort((a, b) => a.expectedDate.localeCompare(b.expectedDate));
-  const next = upcoming[0] ?? null;
-  const following = upcoming[1] ?? null;
+  const nextDate = upcoming[0]?.expectedDate ?? null;
+  const onNext = nextDate ? upcoming.filter((paycheck) => paycheck.expectedDate === nextDate) : [];
+  const next = onNext[0] ?? null;
+  const following = upcoming.find((paycheck) => paycheck.expectedDate !== nextDate) ?? null;
+  const nextInflowCents = onNext.reduce((total, paycheck) => total + paycheck.expectedCents, 0);
   const open = input.billPayments.filter((bill) => OPEN.has(bill.status));
   const billsBefore = next ? open.filter((bill) => bill.dueDate < next.expectedDate) : open.slice();
   const billsBeforePayCents = sum(billsBefore.map((bill) => bill.amountCents));
@@ -88,7 +91,7 @@ export function cashflow(input: CashflowInput): CashflowResult {
       return true;
     });
     const outflowCents = sum(bills.map((bill) => bill.amountCents));
-    const inflowCents = next.expectedCents;
+    const inflowCents = nextInflowCents;
     const gapCents = inflowCents - outflowCents;
     nextPeriod = { inflowCents, outflowCents, gapCents, shortfall: gapCents < 0, bills };
   }

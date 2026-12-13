@@ -21,6 +21,7 @@ export type Domain = {
   activity: { id: number; summary: string; created_at: string }[];
   inbox: { id: string; body: string; created_at: string; processed_at: string | null }[];
   cash: CashflowResult;
+  paychecks: { id: string; name: string; expected_date: string; expected_cents: number; status: string }[];
   cards: RankedCard[];
   membersById: Map<string, MemberRow>;
   nextUp: Occurrence | null;
@@ -147,10 +148,13 @@ export async function loadDomain(ctx: AppContext): Promise<Domain> {
   }
   const groupByCategory = new Map((categories.data ?? []).map((category) => [category.id as string, category.grp as string]));
 
+  const { data: incomeRows } = await supabase.from("income_sources").select("id, name").eq("household_id", id);
+  const incomeName = new Map((incomeRows ?? []).map((row) => [row.id as string, row.name as string]));
   const { data: paycheckRows } = await supabase
     .from("paychecks")
-    .select("expected_date, expected_cents, status")
-    .eq("household_id", id);
+    .select("id, income_source_id, expected_date, expected_cents, status")
+    .eq("household_id", id)
+    .order("expected_date");
   const cashWithPay = cashflow({
     asOf: today,
     accounts: (accounts.data ?? []).map((account) => ({ balanceCents: account.balance_cents, isCashflow: account.is_cashflow })),
@@ -217,6 +221,13 @@ export async function loadDomain(ctx: AppContext): Promise<Domain> {
     activity: activity.data ?? [],
     inbox: inbox.data ?? [],
     cash: cashWithPay,
+    paychecks: (paycheckRows ?? []).map((paycheck) => ({
+      id: paycheck.id as string,
+      name: incomeName.get(paycheck.income_source_id) ?? "Paycheck",
+      expected_date: paycheck.expected_date as string,
+      expected_cents: Number(paycheck.expected_cents),
+      status: paycheck.status as string,
+    })),
     cards,
     membersById: new Map(ctx.members.map((member) => [member.id, member])),
     nextUp: next ?? null,

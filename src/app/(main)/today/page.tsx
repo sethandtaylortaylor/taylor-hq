@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { completeChore, deleteEvent, saveEvent } from "@/app/actions";
+import { deleteChore, saveChoreDetails } from "@/app/setup/actions";
+import { rotationAssignee } from "@/lib/schedule";
 import { Empty } from "@/components/bits";
 import { ClientTime } from "@/components/client-time";
 import { SwipeRow } from "@/components/swipe-row";
@@ -52,6 +54,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
                 <SwipeRow
                   key={`${item.eventId}-${item.originalStart ?? item.startDate}`}
                   testId={item.title === "Piano" ? "piano" : undefined}
+                  editId={`edit-${item.eventId}`}
                   title={item.title}
                   detail={
                     <>
@@ -72,34 +75,75 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
               ))}
             </div>
           )}
+          {dayItems.map((item) => (
+            <details key={`sheet-${item.eventId}`} className="editor">
+              <summary>Edit {item.title}</summary>
+              <div className="group-pad">
+              <p className="eyebrow">Event</p>
+              <form action={saveEvent}>
+                <input type="hidden" name="event_id" value={item.eventId} />
+                <input type="hidden" name="original_start" value={item.originalStart ?? ""} />
+                <label className="field"><span>Title</span><input name="title" defaultValue={item.title} aria-label={`Edit ${item.title}`} required /></label>
+                <label className="field"><span>Date</span><input name="date" type="date" required defaultValue={date} aria-label={`${item.title} date`} /></label>
+                <label className="field"><span>Time</span><input name="time" type="time" defaultValue="17:30" aria-label={`${item.title} time`} /></label>
+                <label className="field"><span>Notes</span><textarea name="notes" defaultValue={item.notes ?? ""} aria-label={`${item.title} notes`} /></label>
+                <label className="field"><span>Apply to</span>
+                  <select name="scope" aria-label={`${item.title} scope`} defaultValue="series">
+                    <option value="one">This one</option>
+                    <option value="series">All future</option>
+                  </select>
+                </label>
+                <button className="primary" type="submit">Save {item.title}</button>
+              </form>
+              <form action={deleteEvent}>
+                <input type="hidden" name="event_id" value={item.eventId} />
+                <input type="hidden" name="original_start" value={item.originalStart ?? ""} />
+                <label className="field"><span>Delete</span>
+                  <select name="scope" aria-label={`Delete ${item.title} scope`} defaultValue="one">
+                    <option value="one">This one</option>
+                    <option value="series">All future</option>
+                  </select>
+                </label>
+                <button className="chip rose" type="submit">Delete {item.title}</button>
+              </form>
+              </div>
+            </details>
+          ))}
           <p className="group-label">Chores</p>
           {chores.length === 0 ? <Empty title="No chores due this day." /> : (
             <div className="group">
-              {chores.map((task) => (
-                <form key={task.id} action={completeChore} className="group-row">
-                  <input type="hidden" name="task" value={task.id} />
-                  <button className="check" type="submit" aria-label={`Complete ${task.title}`} />
-                  <div><strong>{task.title}</strong><p className="meta">{friendlyDate(task.due_date ?? date, domain.today)}</p></div>
-                </form>
-              ))}
+              {chores.map((task) => {
+                const kidIds = domain.assignees.filter((row) => row.task_id === task.id).map((row) => row.member_id);
+                const who = task.due_date && kidIds.length > 1 ? rotationAssignee(kidIds, task.due_date, task.due_date) : kidIds[0];
+                const whoName = who ? domain.membersById.get(who)?.display_name : null;
+                return (
+                  <div key={task.id} className="group-row">
+                    <form action={completeChore}>
+                      <input type="hidden" name="task" value={task.id} />
+                      <button className="check" type="submit" aria-label={`Complete ${task.title}`} />
+                    </form>
+                    <details className="editor">
+                      <summary>
+                        <strong>{task.title}</strong>
+                        <p className="meta">{whoName ? `${whoName} · ` : ""}{friendlyDate(task.due_date ?? date, domain.today)}</p>
+                      </summary>
+                      <form action={saveChoreDetails}>
+                        <input type="hidden" name="task_id" value={task.id} />
+                        <label className="field"><span>Title</span><input name="title" defaultValue={task.title} aria-label={`Chore ${task.title}`} required /></label>
+                        <label className="field"><span>Next due</span><input name="due" type="date" defaultValue={task.due_date ?? date} aria-label={`${task.title} due`} required /></label>
+                        <label className="field"><span>Notes</span><textarea name="notes" defaultValue={task.notes ?? ""} aria-label={`${task.title} notes`} /></label>
+                        <button className="primary" type="submit">Save {task.title}</button>
+                      </form>
+                      <form action={deleteChore}>
+                        <input type="hidden" name="task_id" value={task.id} />
+                        <button className="chip rose" type="submit">Delete {task.title}</button>
+                      </form>
+                    </details>
+                  </div>
+                );
+              })}
             </div>
           )}
-          {dayItems.some((item) => item.recurring && item.originalStart) ? (
-            <details className="card">
-              <summary className="tap">Change one repeating event</summary>
-              {dayItems.filter((item) => item.recurring && item.originalStart).map((item) => (
-                <form key={item.eventId} action={saveEvent}>
-                  <input type="hidden" name="event_id" value={item.eventId} />
-                  <input type="hidden" name="original_start" value={item.originalStart ?? ""} />
-                  <input type="hidden" name="scope" value="one" />
-                  <input type="hidden" name="title" value={`${item.title} (just this one)`} />
-                  <input type="hidden" name="date" value={date} />
-                  <input type="hidden" name="time" value="18:30" />
-                  <button className="chip" type="submit">Change {item.title}</button>
-                </form>
-              ))}
-            </details>
-          ) : null}
         </section>
       ) : null}
       {view === "week" ? (
@@ -134,8 +178,9 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
           ))}
         </section>
       ) : null}
-      <details className="card">
-        <summary className="tap">Add an event</summary>
+      <p><button className="primary" type="button" popoverTarget="add-event">Add an event</button></p>
+      <div id="add-event" popover="auto" className="sheet">
+        <p className="eyebrow">New event</p>
         <form action={saveEvent}>
           <label className="field"><span>Title</span><input name="title" required aria-label="Event title" /></label>
           <label className="field"><span>Date</span><input name="date" type="date" required defaultValue={date} aria-label="Event date" /></label>
@@ -146,8 +191,11 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
           <label className="field"><span>Repeat</span>
             <select name="repeat" aria-label="Repeat">
               <option value="none">Does not repeat</option>
-              <option value="weekly">Every week</option>
-              <option value="tue-thu">Tue and Thu</option>
+              <option value="daily">Daily</option>
+              <option value="weekly">Weekly</option>
+              <option value="biweekly">Every 2 weeks</option>
+              <option value="monthly">Monthly</option>
+              <option value="yearly">Yearly</option>
             </select>
           </label>
           <div className="chip-row">
@@ -157,7 +205,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
           </div>
           <button className="primary" type="submit">Save event</button>
         </form>
-      </details>
+      </div>
     </>
   );
 }

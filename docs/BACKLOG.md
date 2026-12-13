@@ -9,6 +9,7 @@ Priority: P0 = MVP must-have, P1 = MVP nice-to-have, P2 = later.
 - [x] Real data is entered by Seth and Taylor at go-live. No bank sync.
 - [x] Sign-in: magic link, then passkey. No Apple developer account.
 - [x] Dec 13, 2026: sign-in is email and password, then a passkey. Accounts are created in the Supabase dashboard. The free mailbox cap (about 2 emails an hour) made magic links unusable.
+- [x] Dec 13, 2026: first-run setup covers family, paychecks, bills, weekly events, a rotating chore, and a grocery list. Quick Add previews what it understood.
 - [x] Backups: free weekly encrypted backup, not Supabase Pro
 - [x] Calendar sync is Phase 4: ICS feed out first, then Google Calendar import
 - [x] Dec 13, 2026: backups are encrypted GitHub Actions artifacts kept 90 days

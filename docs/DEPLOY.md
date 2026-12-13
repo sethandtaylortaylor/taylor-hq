@@ -9,7 +9,7 @@ Synthetic data only until Seth and Taylor enter real data themselves.
 1. In the existing family organization, create a project named `taylor-hq` in **US East**. Stay on the free plan.
 2. In **Project Settings → API**, copy the project URL and the anon (or publishable) key and the service-role key.
 3. In **Project Settings → API → Exposed schemas**, add `app` next to `public`. The household RPCs live in `app`.
-4. Apply the migrations in `supabase/migrations/` with the Supabase CLI (`supabase link` then `supabase db push`) or by running the SQL in the SQL editor in order. Do **not** run `supabase/seed.sql` on production. That file is local demo data, including test logins.
+4. Apply the migrations in `supabase/migrations/` with the Supabase CLI (`supabase link` then `supabase db push`) or by running the SQL in the SQL editor in order. Do **not** run `supabase/seed.sql` on production. That file is local demo data, including test logins. The second migration, `20261213190000_member_insert_adult.sql`, lets an adult add another adult who does not have a login yet (a second paycheck). `20261213200000_register_cleared.sql` adds a cleared flag and a person on each register entry. Apply both with the rest. Do not treat the account balance as a bank feed. The checkbook is manual.
 5. **Authentication → URL configuration**
    - Site URL: the Vercel production URL, `https://<project>.vercel.app`
    - Redirect URLs: `https://<project>.vercel.app/**` and `http://localhost:3000/**`

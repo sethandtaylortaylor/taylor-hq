@@ -23,7 +23,7 @@ export default defineConfig({
     },
     {
       name: "fresh",
-      testMatch: /fresh\.spec\.ts|auth\.spec\.ts/,
+      testMatch: /fresh\.spec\.ts|auth\.spec\.ts|setup-flow\.spec\.ts/,
       use: { ...devices["Desktop Chrome"], viewport: { width: 390, height: 844 } },
     },
   ],

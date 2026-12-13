@@ -38,6 +38,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
       <section className="card">
         <p className="eyebrow">Household</p>
         <p>{ctx.household.name}</p>
+        <p><Link href="/setup">Set up Taylor HQ</Link></p>
         <form action={createInvite}>
           <label className="field"><span>Invite email</span><input name="email" type="email" required placeholder="taylor@example.test" aria-label="Invite email" /></label>
           <button className="primary" type="submit">Invite</button>

@@ -3,7 +3,9 @@ import { cashflow } from "@/lib/cashflow";
 import { formatCents, friendlyDate, friendlyPayday, weekdayDate } from "@/lib/format";
 import { eventsToIcs } from "@/lib/ics";
 import { logEvent } from "@/lib/logger";
-import { parseQuickAdd } from "@/lib/parser";
+import { describeQuickAdd, parseQuickAdd } from "@/lib/parser";
+import { registerBalances } from "@/lib/register";
+import { rotationAssignee } from "@/lib/schedule";
 import { hideCard, rankHomeCards } from "@/lib/ranking";
 import {
   expandEvent,
@@ -147,11 +149,15 @@ describe("recurrence and time zones", () => {
   });
 });
 
-describe("quick add parser", () => {
-  const members = [
+function membersBase() {
+  return [
     { id: "judah", displayName: "Judah" },
     { id: "taylor", displayName: "Taylor" },
   ];
+}
+
+describe("quick add parser", () => {
+  const members = membersBase();
   const now = new Date("2026-12-13T18:00:00Z");
 
   it("turns Tue 5:30 practice @Judah into a Tuesday 5:30 PM event", () => {
@@ -165,12 +171,126 @@ describe("quick add parser", () => {
     expect(formatWallClock(parsed.startsAt!, ZONE)).toBe("5:30 PM");
   });
 
+  it("reads repeat phrases and the preview matches the parse", () => {
+    const members = [...membersBase(), { id: "zayn", displayName: "Zayn" }];
+    const practice = parseQuickAdd("every Tue 5:30 practice @Judah", { now, timeZone: ZONE, members });
+    expect(practice.kind).toBe("event");
+    expect(practice.title).toBe("Practice");
+    expect(practice.rrule).toBe("FREQ=WEEKLY;BYDAY=TU");
+    expect(practice.date).toBe("2026-12-15");
+    expect(describeQuickAdd(practice)).toBe("Event · Practice · Tue, Dec 15, 5:30 PM · every Tue · Judah");
+    const rent = parseQuickAdd("rent $1200 monthly on the 1st", { now, timeZone: ZONE, members });
+    expect(rent.kind).toBe("bill");
+    expect(rent.title).toBe("Rent");
+    expect(rent.amountCents).toBe(120000);
+    expect(rent.rrule).toBe("FREQ=MONTHLY;BYMONTHDAY=1");
+    expect(rent.date).toBe("2027-01-01");
+    expect(describeQuickAdd(rent)).toContain("Bill · Rent");
+    expect(describeQuickAdd(rent)).toContain("$1,200");
+    const trash = parseQuickAdd("trash weekly @Zayn", { now, timeZone: ZONE, members });
+    expect(trash.kind).toBe("task");
+    expect(trash.title).toBe("Trash");
+    expect(trash.rrule).toBe("FREQ=WEEKLY");
+    expect(trash.memberName).toBe("Zayn");
+    expect(describeQuickAdd(trash)).toContain("Task · Trash");
+    expect(describeQuickAdd(trash)).toContain("Zayn");
+  });
+
   it("recognizes a bill, a list item, and a note", () => {
     expect(parseQuickAdd("Electric bill $42", { now, timeZone: ZONE, members }).kind).toBe("bill");
     expect(parseQuickAdd("Electric bill $42", { now, timeZone: ZONE, members }).amountCents).toBe(4200);
     expect(parseQuickAdd("buy oat milk", { now, timeZone: ZONE, members }).kind).toBe("list_item");
     expect(parseQuickAdd("remember the permission slip", { now, timeZone: ZONE, members, forcedKind: "note" }).kind).toBe("note");
     expect(parseQuickAdd("Pack the car", { now, timeZone: ZONE, members, forcedKind: "task" }).kind).toBe("task");
+  });
+
+  it("reads a deposit and a payment, and leaves a bill as a bill", () => {
+    const deposit = parseQuickAdd("deposit 200", { now, timeZone: ZONE, members });
+    expect(deposit.kind).toBe("deposit");
+    expect(deposit.amountCents).toBe(20000);
+    expect(describeQuickAdd(deposit)).toContain("Deposit");
+    expect(describeQuickAdd(deposit)).toContain("$200");
+    const paycheck = parseQuickAdd("$500 paycheck", { now, timeZone: ZONE, members });
+    expect(paycheck.kind).toBe("deposit");
+    expect(paycheck.amountCents).toBe(50000);
+    const gas = parseQuickAdd("$45 gas", { now, timeZone: ZONE, members });
+    expect(gas.kind).toBe("payment");
+    expect(gas.title).toBe("Gas");
+    expect(gas.amountCents).toBe(4500);
+    expect(describeQuickAdd(gas)).toContain("Payment");
+    expect(describeQuickAdd(gas)).toContain("Gas");
+    const water = parseQuickAdd("Water bill $62 Fri", { now, timeZone: ZONE, members });
+    expect(water.kind).toBe("bill");
+    expect(water.amountCents).toBe(6200);
+    expect(water.title).toBe("Water");
+  });
+});
+
+describe("checkbook", () => {
+  it("adds a deposit and a payment to the opening balance", () => {
+    const result = registerBalances({
+      openingCents: 100000,
+      asOf: "2026-12-13",
+      nextPayDate: "2026-12-18",
+      unpaidBeforePaydayCents: 0,
+      entries: [
+        { id: "deposit", date: "2026-12-13", amountCents: 50000, cleared: true },
+        { id: "payment", date: "2026-12-13", amountCents: -20000, cleared: true },
+      ],
+    });
+    expect(result.currentCents).toBe(130000);
+    expect(result.runningById.get("deposit")).toBe(150000);
+    expect(result.runningById.get("payment")).toBe(130000);
+    const ordered = registerBalances({
+      openingCents: 100000,
+      asOf: "2026-12-13",
+      nextPayDate: "2026-12-18",
+      unpaidBeforePaydayCents: 0,
+      entries: [
+        { id: "later", date: "2026-12-13", amountCents: -20000, cleared: true, order: "2026-12-13T18:00:00Z" },
+        { id: "earlier", date: "2026-12-13", amountCents: 50000, cleared: true, order: "2026-12-13T12:00:00Z" },
+      ],
+    });
+    expect(ordered.runningById.get("earlier")).toBe(150000);
+    expect(ordered.runningById.get("later")).toBe(130000);
+    expect(ordered.currentCents).toBe(130000);
+  });
+
+  it("keeps a future entry out of the current balance and in the projection", () => {
+    const result = registerBalances({
+      openingCents: 100000,
+      asOf: "2026-12-13",
+      nextPayDate: "2026-12-18",
+      unpaidBeforePaydayCents: 0,
+      entries: [{ id: "later", date: "2026-12-16", amountCents: -1500, cleared: false }],
+    });
+    expect(result.currentCents).toBe(100000);
+    expect(result.projectedCents).toBe(98500);
+  });
+
+  it("counts only cleared entries in the cleared balance", () => {
+    const result = registerBalances({
+      openingCents: 100000,
+      asOf: "2026-12-13",
+      nextPayDate: "2026-12-18",
+      unpaidBeforePaydayCents: 0,
+      entries: [
+        { id: "in", date: "2026-12-13", amountCents: 50000, cleared: true },
+        { id: "out", date: "2026-12-13", amountCents: -20000, cleared: false },
+      ],
+    });
+    expect(result.currentCents).toBe(130000);
+    expect(result.clearedCents).toBe(150000);
+  });
+});
+
+describe("chore rotation", () => {
+  it("moves to the next kid each week and wraps", () => {
+    const kids = ["zayn", "judah", "maizy"];
+    expect(rotationAssignee(kids, "2026-12-14", "2026-12-14")).toBe("zayn");
+    expect(rotationAssignee(kids, "2026-12-14", "2026-12-21")).toBe("judah");
+    expect(rotationAssignee(kids, "2026-12-14", "2026-12-28")).toBe("maizy");
+    expect(rotationAssignee(kids, "2026-12-14", "2027-01-04")).toBe("zayn");
   });
 });
 

@@ -4,6 +4,7 @@ import { createHash, randomBytes } from "crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { ensureChecking } from "@/lib/checking";
 import { nextAfterCompletion, nextFixedDue } from "@/lib/recurrence";
 import { hideCard, moveCard, type CardId } from "@/lib/ranking";
 import { parseQuickAdd, type QuickKind } from "@/lib/parser";
@@ -12,7 +13,7 @@ import { requireContext } from "@/lib/session";
 import { createClient as createServer } from "@/lib/supabase/server";
 import { localDate } from "@/lib/time";
 
-const KINDS = ["task", "event", "list_item", "bill", "note"] as const;
+const KINDS = ["task", "event", "list_item", "bill", "note", "deposit", "payment"] as const;
 
 function fail(message: string): never {
   redirect(`/?error=${encodeURIComponent(message)}`);
@@ -166,6 +167,8 @@ export async function payBill(formData: FormData) {
   const ctx = await requireContext();
   const supabase = await createServer();
   const today = localDate(new Date(), ctx.household.time_zone);
+  const { data: payment } = await supabase.from("bill_payments").select("id, amount_cents, bill_id").eq("id", id).eq("household_id", ctx.household.id).maybeSingle();
+  if (!payment) redirect("/money?error=That%20bill%20is%20gone");
   const { error } = await supabase
     .from("bill_payments")
     .update({ status: "paid", paid_on: today, paid_by: ctx.member.id })
@@ -173,6 +176,26 @@ export async function payBill(formData: FormData) {
   if (error) {
     logEvent("write_failed", { entity: "bill_payment" });
     redirect("/money?error=Couldn't%20mark%20that%20paid");
+  }
+  const { data: bill } = await supabase.from("bills").select("name").eq("id", payment.bill_id).maybeSingle();
+  const accountId = await ensureChecking(supabase, ctx.household.id, ctx.member.id);
+  if (accountId) {
+    const { data: txn, error: txnError } = await supabase
+      .from("transactions")
+      .insert({
+        household_id: ctx.household.id,
+        account_id: accountId,
+        occurred_on: today,
+        amount_cents: -Number(payment.amount_cents),
+        payee: bill?.name ?? "Bill",
+        bill_payment_id: id,
+        source: "manual",
+        created_by: ctx.member.id,
+        cleared: false,
+      })
+      .select("id")
+      .single();
+    if (!txnError && txn) await supabase.from("bill_payments").update({ transaction_id: txn.id }).eq("id", id);
   }
   await supabase.schema("app").rpc("log_activity", {
     p_household: ctx.household.id,
@@ -222,6 +245,16 @@ export async function quickAdd(formData: FormData) {
     members: ctx.members.map((member) => ({ id: member.id, displayName: member.display_name })),
     forcedKind: forced,
   });
+  const pickedPerson = String(formData.get("person") ?? "");
+  if (!parsed.memberId && pickedPerson) {
+    const found = ctx.members.find((member) => member.id === pickedPerson);
+    if (found) {
+      parsed.memberId = found.id;
+      parsed.memberName = found.display_name;
+    }
+  }
+  const pickedRepeat = String(formData.get("repeat") ?? "");
+  if (!parsed.rrule && pickedRepeat.startsWith("FREQ=")) parsed.rrule = pickedRepeat;
   const today = localDate(new Date(), ctx.household.time_zone);
 
   if (parsed.kind === "event") {
@@ -239,6 +272,7 @@ export async function quickAdd(formData: FormData) {
         category: "family",
         visibility: "household",
         owner_member_id: ctx.member.id,
+        rrule: parsed.rrule,
       })
       .select("id")
       .single();
@@ -253,7 +287,8 @@ export async function quickAdd(formData: FormData) {
         due_date: parsed.date ?? today,
         visibility: "household",
         owner_member_id: ctx.member.id,
-        is_chore: false,
+        is_chore: Boolean(parsed.rrule),
+        rrule: parsed.rrule,
       })
       .select("id")
       .single();
@@ -291,6 +326,7 @@ export async function quickAdd(formData: FormData) {
         name: parsed.title,
         amount_cents: amount,
         next_due_date: due,
+        rrule: parsed.rrule,
         visibility: "household",
         owner_member_id: ctx.member.id,
       })
@@ -304,6 +340,24 @@ export async function quickAdd(formData: FormData) {
       amount_cents: amount,
       status: "unpaid",
     });
+  } else if (parsed.kind === "deposit" || parsed.kind === "payment") {
+    const amount = parsed.amountCents ?? 0;
+    if (amount <= 0) fail("Add an amount, like deposit 200 or $45 gas.");
+    const accountId = await ensureChecking(supabase, ctx.household.id, ctx.member.id);
+    if (!accountId) fail("Couldn't open checking.");
+    const { error } = await supabase.from("transactions").insert({
+      household_id: ctx.household.id,
+      account_id: accountId,
+      occurred_on: parsed.date ?? today,
+      amount_cents: parsed.kind === "deposit" ? amount : -amount,
+      payee: parsed.title,
+      note: null,
+      member_id: parsed.memberId,
+      source: "manual",
+      created_by: ctx.member.id,
+      cleared: false,
+    });
+    if (error) fail("Couldn't save that. Nothing was changed.");
   } else {
     const { error } = await supabase.from("inbox_items").insert({
       household_id: ctx.household.id,
@@ -324,7 +378,8 @@ export async function quickAdd(formData: FormData) {
   revalidatePath("/today");
   revalidatePath("/money");
   revalidatePath("/family");
-  redirect(parsed.kind === "event" || parsed.kind === "task" ? "/today" : parsed.kind === "bill" ? "/money" : parsed.kind === "note" ? "/family/inbox" : "/family");
+  const money = parsed.kind === "bill" || parsed.kind === "deposit" || parsed.kind === "payment";
+  redirect(parsed.kind === "event" || parsed.kind === "task" ? "/today" : money ? "/money" : parsed.kind === "note" ? "/family/inbox" : "/family");
 }
 
 export async function saveEvent(formData: FormData) {
@@ -341,7 +396,16 @@ export async function saveEvent(formData: FormData) {
   const eventId = String(formData.get("event_id") ?? "");
   const original = String(formData.get("original_start") ?? "");
   const memberIds = formData.getAll("member").map(String);
-  const rrule = repeat === "weekly" ? "FREQ=WEEKLY" : repeat === "tue-thu" ? "FREQ=WEEKLY;BYDAY=TU,TH" : null;
+  const repeatMap: Record<string, string | null> = {
+    none: null,
+    daily: "FREQ=DAILY",
+    weekly: "FREQ=WEEKLY",
+    biweekly: "FREQ=WEEKLY;INTERVAL=2",
+    monthly: "FREQ=MONTHLY",
+    yearly: "FREQ=YEARLY",
+    "tue-thu": "FREQ=WEEKLY;BYDAY=TU,TH",
+  };
+  const rrule = repeat.startsWith("FREQ=") ? repeat : (repeatMap[repeat] ?? null);
   const [hour, minute] = time.split(":").map(Number);
   const { fromZonedTime } = await import("date-fns-tz");
   const starts = fromZonedTime(`${date}T${String(hour).padStart(2, "0")}:${String(minute ?? 0).padStart(2, "0")}:00`, ctx.household.time_zone);

@@ -1,7 +1,7 @@
 import { fromZonedTime } from "date-fns-tz";
 import { wallParts } from "@/lib/time";
 
-export type QuickKind = "task" | "event" | "list_item" | "bill" | "note";
+export type QuickKind = "task" | "event" | "list_item" | "bill" | "note" | "deposit" | "payment";
 
 export type MemberRef = { id: string; displayName: string };
 
@@ -15,7 +15,11 @@ export type ParsedQuickAdd = {
   minute: number | null;
   startsAt: string | null;
   amountCents: number | null;
+  rrule: string | null;
+  repeatLabel: string | null;
 };
+
+const BYDAY = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"];
 
 const DAYS: Record<string, number> = {
   sun: 0, sunday: 0,
@@ -78,18 +82,50 @@ export function parseQuickAdd(
   }
 
   let amountCents: number | null = null;
-  const amount = working.match(/\$\s*(\d+(?:\.\d{1,2})?)/);
+  const amount = working.match(/\$\s*(\d+(?:\.\d{1,2})?)/) ?? working.match(/\b(?:deposit|payment|paycheck)\s+(\d+(?:\.\d{1,2})?)\b/i);
   if (amount) {
     amountCents = Math.round(Number(amount[1]) * 100);
     working = working.replace(amount[0], " ");
   }
 
+  let rrule: string | null = null;
+  let repeatLabel: string | null = null;
+  let monthDay: number | null = null;
+  const monthly = working.match(/\bmonthly\s+on\s+the\s+(\d{1,2})(?:st|nd|rd|th)?\b/i);
+  if (monthly) {
+    monthDay = Number(monthly[1]);
+    rrule = `FREQ=MONTHLY;BYMONTHDAY=${monthDay}`;
+    repeatLabel = `monthly on the ${monthDay}`;
+    working = working.replace(monthly[0], " ");
+  }
+  const everyDay = working.match(/\bevery\s+(sunday|monday|tuesday|wednesday|thursday|friday|saturday|sun|mon|tues|tue|wed|thurs|thur|thu|fri|sat)\b/i);
+  if (everyDay) {
+    const named = DAYS[everyDay[1]!.toLowerCase()];
+    if (named != null) {
+      rrule = `FREQ=WEEKLY;BYDAY=${BYDAY[named]}`;
+      repeatLabel = `every ${everyDay[1]}`;
+    }
+    working = working.replace(everyDay[0], " ");
+  } else if (/\b(biweekly|every\s+2\s+weeks)\b/i.test(working)) {
+    rrule = "FREQ=WEEKLY;INTERVAL=2";
+    repeatLabel = "every 2 weeks";
+    working = working.replace(/\b(biweekly|every\s+2\s+weeks)\b/i, " ");
+  } else if (/\bweekly\b/i.test(working)) {
+    rrule = "FREQ=WEEKLY";
+    repeatLabel = "weekly";
+    working = working.replace(/\bweekly\b/i, " ");
+  }
+
   let day: number | null = null;
+  if (everyDay) {
+    day = DAYS[everyDay[1]!.toLowerCase()] ?? null;
+  }
   const dayMatch = working.match(/\b(sunday|monday|tuesday|wednesday|thursday|friday|saturday|sun|mon|tues|tue|wed|thurs|thur|thu|fri|sat)\b/i);
   if (dayMatch) {
     day = DAYS[dayMatch[1]!.toLowerCase()] ?? null;
     working = working.replace(dayMatch[0], " ");
   }
+  if (rrule === "FREQ=WEEKLY" && day != null) rrule = `FREQ=WEEKLY;BYDAY=${BYDAY[day]}`;
 
   let time: { hour: number; minute: number } | null = null;
   const timeMatch = working.match(/\b(\d{1,2})(?::(\d{2}))?\s*(a\.?m\.?|p\.?m\.?)?\b/i);
@@ -102,15 +138,21 @@ export function parseQuickAdd(
     }
   }
 
-  const hasBill = /\bbills?\b/i.test(working) || amountCents != null;
+  const hasDeposit = /\b(deposit|paycheck)\b/i.test(text) && amountCents != null && !/\bbills?\b/i.test(text);
+  const hasBill = /\bbills?\b/i.test(text) || (amountCents != null && rrule != null && !hasDeposit);
+  const hasPayment = amountCents != null && !hasBill && !hasDeposit;
   const hasList = /\b(buy|grocery|groceries|list)\b/i.test(working);
-  working = working.replace(/\b(buy|bill)\b/gi, " ");
+  working = working.replace(/\b(buy|bill|deposit|paycheck|payment)\b/gi, " ");
   const kind: QuickKind = options.forcedKind
-    ?? (hasBill ? "bill" : hasList ? "list_item" : time || day != null ? "event" : "task");
+    ?? (hasDeposit ? "deposit" : hasBill ? "bill" : hasPayment ? "payment" : hasList ? "list_item" : time || day != null ? "event" : "task");
 
   const today = wallParts(options.now, options.timeZone);
   let date: string | null = null;
-  if (day != null || (kind === "event" && time)) {
+  if (monthDay != null) {
+    const thisMonth = monthDay >= today.day ? today.month : today.month === 12 ? 1 : today.month + 1;
+    const year = monthDay >= today.day ? today.year : today.month === 12 ? today.year + 1 : today.year;
+    date = ymd(year, thisMonth, monthDay);
+  } else if (day != null || (kind === "event" && time)) {
     const target = day ?? weekday(today.year, today.month, today.day);
     let delta = (target - weekday(today.year, today.month, today.day) + 7) % 7;
     if (delta === 0 && time) {
@@ -125,6 +167,8 @@ export function parseQuickAdd(
     }
     const next = shift(today.year, today.month, today.day, delta);
     date = ymd(next.year, next.month, next.day);
+  } else if (kind === "deposit" || kind === "payment") {
+    date = ymd(today.year, today.month, today.day);
   }
 
   let startsAt: string | null = null;
@@ -133,9 +177,12 @@ export function parseQuickAdd(
     startsAt = fromZonedTime(local, options.timeZone).toISOString();
   }
 
+  const titled = titleCase(working);
+  const title = titled === "Untitled" && kind === "deposit" ? "Deposit" : titled === "Untitled" && kind === "payment" ? "Payment" : titled;
+
   return {
     kind,
-    title: titleCase(working),
+    title,
     memberId: member?.id ?? null,
     memberName: member?.displayName ?? null,
     date,
@@ -143,5 +190,35 @@ export function parseQuickAdd(
     minute: time?.minute ?? null,
     startsAt,
     amountCents,
+    rrule,
+    repeatLabel,
   };
+}
+
+export function describeQuickAdd(parsed: ParsedQuickAdd): string {
+  const kindLabel = parsed.kind === "list_item" ? "List"
+    : parsed.kind === "bill" ? "Bill"
+    : parsed.kind === "deposit" ? "Deposit"
+    : parsed.kind === "payment" ? "Payment"
+    : parsed.kind === "event" ? "Event"
+    : parsed.kind === "note" ? "Note"
+    : "Task";
+  const parts = [kindLabel, parsed.title];
+  if (parsed.date) {
+    const clock = parsed.hour == null
+      ? ""
+      : `${parsed.hour % 12 || 12}:${String(parsed.minute ?? 0).padStart(2, "0")} ${parsed.hour >= 12 ? "PM" : "AM"}`;
+    const [year, month, day] = parsed.date.split("-").map(Number);
+    const stamp = new Date(Date.UTC(year!, month! - 1, day!, 12));
+    const weekday = new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" }).format(stamp);
+    parts.push(clock ? `${weekday}, ${clock}` : weekday);
+  }
+  if (parsed.repeatLabel && !parts.some((part) => part.toLowerCase().includes(parsed.repeatLabel!.toLowerCase()))) parts.push(parsed.repeatLabel);
+  if (parsed.amountCents != null) {
+    const dollars = Math.floor(parsed.amountCents / 100);
+    const cents = parsed.amountCents % 100;
+    parts.push(cents ? `$${dollars}.${String(cents).padStart(2, "0")}` : `$${dollars.toLocaleString("en-US")}`);
+  }
+  if (parsed.memberName) parts.push(parsed.memberName);
+  return parts.join(" · ");
 }

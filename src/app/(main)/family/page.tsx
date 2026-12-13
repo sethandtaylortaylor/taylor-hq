@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { retireMember, saveMemberDetails } from "@/app/setup/actions";
 import { requireContext } from "@/lib/session";
 import { loadDomain } from "@/lib/domain";
 import { Avatar, Empty } from "@/components/bits";
@@ -26,13 +27,39 @@ export default async function FamilyPage() {
       <p className="group-label">Members</p>
       <div className="group">
         {ctx.members.map((member) => (
-          <Link key={member.id} className="group-row" href="/family/profiles">
-            <Avatar name={member.display_name} color={member.color_key} size={36} />
-            <div>
-              <strong>{member.display_name}</strong>
-              <p className="meta">{member.role === "child" ? "No login" : "Can sign in"}</p>
+          <div key={member.id}>
+            <details className="editor">
+            <summary>
+              <span className="group-row">
+              <Avatar name={member.display_name} color={member.color_key} size={36} />
+              <div>
+                <strong>{member.display_name}</strong>
+                <p className="meta">{member.role === "child" ? "No login" : "Can sign in"}</p>
+              </div>
+              </span>
+            </summary>
+            <div className="group-pad">
+              <p className="eyebrow">Person</p>
+              <form action={saveMemberDetails}>
+                <input type="hidden" name="member_id" value={member.id} />
+                <label className="field"><span>Name</span><input name="name" defaultValue={member.display_name} aria-label={`Edit ${member.display_name}`} required /></label>
+                <label className="field"><span>Color</span>
+                  <select name="color" defaultValue={member.color_key} aria-label={`${member.display_name} color`}>
+                    {["seth", "taylor", "zayn", "judah", "maizy", "mclaren"].map((color) => <option key={color} value={color}>{color}</option>)}
+                  </select>
+                </label>
+                <label className="field"><span>Birthday</span><input name="birthdate" type="date" defaultValue={member.birthdate ?? ""} aria-label={`${member.display_name} birthday`} /></label>
+                <button className="primary" type="submit">Save {member.display_name}</button>
+              </form>
+              {member.id !== ctx.member.id ? (
+                <form action={retireMember}>
+                  <input type="hidden" name="member_id" value={member.id} />
+                  <button className="chip rose" type="submit">Delete {member.display_name}</button>
+                </form>
+              ) : null}
             </div>
-          </Link>
+            </details>
+          </div>
         ))}
       </div>
       <p className="group-label">Also</p>

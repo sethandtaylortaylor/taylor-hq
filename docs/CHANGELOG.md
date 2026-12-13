@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-13 — Setup
+
+A new household can walk through family, two paychecks, recurring bills, the weekly rhythm, a rotating chore, and a grocery list. Profile links back to it. Quick Add shows a live preview and can repeat. Tap a bill, paycheck, event, chore, or person to edit it. The plus button sits in the tab bar, and bill checks are a 24px circle inside a 44px tap.
+
+Money is a checkbook. One checking account holds a starting balance. Deposits and payments are entered by hand. The header shows the current balance, the projected balance after unpaid bills due before payday, and the cleared balance. Marking a bill paid or a paycheck received writes a linked row. Quick Add reads "deposit 200" as a deposit and "$45 gas" as a payment. "Water bill $62 Fri" stays a bill. There is no bank connection.
+
+Two database changes, applied by hand on production: `20261213190000_member_insert_adult.sql` (a second adult without a login) and `20261213200000_register_cleared.sql` (cleared flag and person on a register entry). See `docs/DEPLOY.md`.
+
 ## 2026-12-13 — Design pass 2
 
 Home stays quiet until Edit. Today and Money use a check or a swipe instead of a permanent Delete or Paid button. Dates read as "Tue, Dec 15", "Today", or "Payday Fri, Dec 18". Lists are inset groups. The tab bar keeps the last row above it.

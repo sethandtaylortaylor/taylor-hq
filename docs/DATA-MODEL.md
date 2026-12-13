@@ -2,7 +2,7 @@
 
 The applied schema is `docs/schema.sql` and `supabase/migrations/`. Money is integer cents. Instants are `timestamptz`. Each event also stores an IANA time zone used to expand recurrence. All-day events use floating dates.
 
-Every row carries `household_id`. Adults have a `user_id`. Children must not. Visibility is `household` or `private`, enforced by RLS. A gift is hidden from its recipient.
+Every row carries `household_id`. The adult who signs in has a `user_id`. Another adult can be added without a login, for a second paycheck. Children must not have a `user_id`. Visibility is `household` or `private`, enforced by RLS. A gift is hidden from its recipient. A weekly chore with several kids rotates by week from its first due date.
 
 Households are created only through `app.create_household`. Joining uses `app.accept_invite`, which checks the SHA-256 of a one-time token, the email, a 7-day expiry, and single use.
 
@@ -17,4 +17,6 @@ committed        = remaining essential and giving envelopes
 left_to_spend    = available - bills_before_pay - committed
 ```
 
-A bill due on payday counts in the next period. The next period warns when projected bills exceed the paycheck.
+A bill due on payday counts in the next period. Paychecks that land on the same day are added together. The next period warns when projected bills exceed that payday.
+
+The checkbook is separate from that plan. `accounts` holds one checking account for now (the kind column already allows savings later). `balance_cents` is the opening balance and `balance_as_of` is its date. `transactions` are the register: a positive amount is a deposit, a negative amount is a payment. Current balance is the opening balance plus entries dated through today. Projected balance adds later entries that fall before the next payday, then subtracts unpaid bills due before that payday. Cleared balance uses only entries marked cleared. A bill payment stores `transactions.bill_payment_id`, and a received paycheck stores `paycheck_id`. Editing the register row does not change the bill. There is no bank sync.

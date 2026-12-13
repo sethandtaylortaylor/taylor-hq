@@ -9,6 +9,8 @@ export function SwipeRow({
   trail,
   actions,
   testId,
+  editId,
+  onEdit,
 }: {
   leading?: React.ReactNode;
   title: string;
@@ -16,6 +18,8 @@ export function SwipeRow({
   trail?: React.ReactNode;
   actions: React.ReactNode;
   testId?: string;
+  editId?: string;
+  onEdit?: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const [armed, setArmed] = useState(false);
@@ -41,7 +45,7 @@ export function SwipeRow({
     >
       <div className="swipe-face group-row">
         {leading}
-        <button className="row-open" type="button" onClick={() => reveal(true)}>
+        <button className="row-open" type="button" {...(editId ? { popoverTarget: editId } : { onClick: () => (onEdit ? onEdit() : reveal(true)) })}>
           <strong>{title}</strong>
           {detail ? <span className="meta">{detail}</span> : null}
         </button>
