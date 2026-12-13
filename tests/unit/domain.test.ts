@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { cashflow } from "@/lib/cashflow";
-import { formatCents } from "@/lib/format";
+import { formatCents, friendlyDate, friendlyPayday, weekdayDate } from "@/lib/format";
 import { eventsToIcs } from "@/lib/ics";
 import { logEvent } from "@/lib/logger";
 import { parseQuickAdd } from "@/lib/parser";
@@ -263,6 +263,17 @@ describe("export zip and ics", () => {
     expect(text).toContain("calendar.ics");
     expect(text).toContain("BEGIN:VCALENDAR");
     expect(ics).toContain("RRULE:FREQ=WEEKLY;BYDAY=TU");
+  });
+});
+
+describe("friendly dates", () => {
+  it("says today, tomorrow, or a weekday, and never an ISO date", () => {
+    expect(friendlyDate("2026-12-15", "2026-12-15")).toBe("Today");
+    expect(friendlyDate("2026-12-16", "2026-12-15")).toBe("Tomorrow");
+    expect(weekdayDate("2026-12-15")).toBe("Tue, Dec 15");
+    expect(friendlyPayday("2026-12-18")).toBe("Payday Fri, Dec 18");
+    expect(friendlyPayday(null)).toBe("Payday not set");
+    expect(weekdayDate("2026-12-15")).not.toMatch(/\d{4}-\d{2}-\d{2}/);
   });
 });
 

@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-13 — Design pass 2
+
+Home stays quiet until Edit. Today and Money use a check or a swipe instead of a permanent Delete or Paid button. Dates read as "Tue, Dec 15", "Today", or "Payday Fri, Dec 18". Lists are inset groups. The tab bar keeps the last row above it.
+
 ## 2026-12-13 — Visual polish
 
 iPhone Safari was drawing Times. `font: inherit` on `body` came after the sans `font-family` and reset it, so WebKit used its standard face. The stack now sits on `html`, system font first.

@@ -134,25 +134,32 @@ export function ListScreen({
       <h1>{listName}</h1>
       {toast ? <p className="banner error" role="status" data-testid="toast">{toast}</p> : null}
       <p><a className="chip" href={shop ? "?" : "?shop=1"}>{shop ? "Done shopping" : "Shopping mode"}</a></p>
-      {open.length === 0 ? <p data-testid="empty">Nothing on the list. Add what you need and it shows up right away.</p> : null}
-      {open.map((item) => (
-        <div key={item.id} className="card row" data-testid="list-item">
-          <button className="check" type="button" aria-label={`Check ${item.name}`} onClick={() => void toggle(item)} />
-          <div>
-            <strong>{item.name}</strong>
-            <p className="meta">Added by {names.get(item.added_by) ?? "someone"}{item.aisle ? ` · ${item.aisle}` : ""}</p>
-          </div>
+      {open.length === 0 ? <p data-testid="empty">Nothing on the list. Add what you need and it shows up right away.</p> : (
+        <div className="group">
+          {open.map((item) => (
+            <div key={item.id} className="group-row" data-testid="list-item">
+              <button className="check" type="button" aria-label={`Check ${item.name}`} onClick={() => void toggle(item)} />
+              <div>
+                <strong>{item.name}</strong>
+                <p className="meta">Added by {names.get(item.added_by) ?? "someone"}{item.aisle ? ` · ${item.aisle}` : ""}</p>
+              </div>
+            </div>
+          ))}
         </div>
-      ))}
-      {done.map((item) => (
-        <div key={item.id} className="row" data-testid="list-item-checked">
-          <button className="check on" type="button" aria-label={`Uncheck ${item.name}`} onClick={() => void toggle(item)} aria-pressed="true" />
-          <div>
-            <span>{item.name}</span>
-            <p className="meta">Checked by {names.get(item.checked_by ?? "") ?? "someone"}</p>
-          </div>
+      )}
+      {done.length ? (
+        <div className="group">
+          {done.map((item) => (
+            <div key={item.id} className="group-row" data-testid="list-item-checked">
+              <button className="check on" type="button" aria-label={`Uncheck ${item.name}`} onClick={() => void toggle(item)} aria-pressed="true" />
+              <div>
+                <span>{item.name}</span>
+                <p className="meta">Checked by {names.get(item.checked_by ?? "") ?? "someone"}</p>
+              </div>
+            </div>
+          ))}
         </div>
-      ))}
+      ) : null}
       {suggestions.length ? (
         <section>
           <p className="eyebrow">Usually buy</p>

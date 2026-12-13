@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { requireContext } from "@/lib/session";
 import { loadDomain } from "@/lib/domain";
-import { Empty } from "@/components/bits";
+import { Avatar, Empty } from "@/components/bits";
 
 export default async function FamilyPage() {
   const ctx = await requireContext();
@@ -9,18 +9,37 @@ export default async function FamilyPage() {
   return (
     <>
       <h1>Family</h1>
-      <section className="card">
-        <p className="eyebrow">Lists</p>
-        {domain.lists.length === 0 ? <Empty title="Nothing on the list. Add what you need and it shows up for both of you." action={<Link className="primary tap" href="/family">Add from +</Link>} /> : null}
-        {domain.lists.map((list) => (
-          <Link key={list.id} className="link-row" href={`/family/lists/${list.id}`}>{list.name}{list.store_name ? ` · ${list.store_name}` : ""}</Link>
+      <p className="group-label">Lists</p>
+      {domain.lists.length === 0 ? <Empty title="Nothing on the list. Add what you need and it shows up for both of you." action={<Link className="primary tap" href="/family">Add from +</Link>} /> : (
+        <div className="group">
+          {domain.lists.map((list) => (
+            <Link key={list.id} className="group-row" href={`/family/lists/${list.id}`}>
+              <span className="dot" data-member="taylor" />
+              <div>
+                <strong>{list.name}</strong>
+                {list.store_name ? <p className="meta">{list.store_name}</p> : null}
+              </div>
+            </Link>
+          ))}
+        </div>
+      )}
+      <p className="group-label">Members</p>
+      <div className="group">
+        {ctx.members.map((member) => (
+          <Link key={member.id} className="group-row" href="/family/profiles">
+            <Avatar name={member.display_name} color={member.color_key} size={36} />
+            <div>
+              <strong>{member.display_name}</strong>
+              <p className="meta">{member.role === "child" ? "No login" : "Can sign in"}</p>
+            </div>
+          </Link>
         ))}
-      </section>
-      <section className="card">
-        <Link className="link-row" href="/family/inbox">Inbox</Link>
-        <Link className="link-row" href="/family/profiles">Profiles</Link>
-        <Link className="link-row" href="/today">Chores</Link>
-      </section>
+      </div>
+      <p className="group-label">Also</p>
+      <div className="group">
+        <Link className="group-row" href="/family/inbox"><div><strong>Inbox</strong></div></Link>
+        <Link className="group-row" href="/today"><div><strong>Chores</strong></div></Link>
+      </div>
     </>
   );
 }

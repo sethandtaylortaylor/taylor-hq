@@ -109,12 +109,12 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .screen {
   width: min(100%, 720px);
   margin: 0 auto;
-  padding: calc(8px + env(safe-area-inset-top)) var(--gutter) calc(112px + env(safe-area-inset-bottom));
+  padding: calc(8px + env(safe-area-inset-top)) var(--gutter) calc(148px + env(safe-area-inset-bottom));
 }
 .top {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 12px;
   min-height: 44px;
   margin-bottom: 0;
@@ -127,15 +127,12 @@ h1 {
   letter-spacing: -0.022em;
   margin: 0 0 16px;
 }
-.screen h1 {
-  position: sticky;
-  top: 0;
-  z-index: 4;
-  margin: 0 calc(var(--gutter) * -1) 16px;
-  padding: 4px var(--gutter) 8px;
-  background: color-mix(in srgb, var(--bg-solid) 92%, transparent);
-  backdrop-filter: saturate(160%) blur(16px);
-}
+.title-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.title-row h1 { margin-bottom: 0; }
+.subtitle { margin: 2px 0 16px; color: var(--ink-2); font-size: 17px; line-height: 22px; }
+.edit-toggle { min-width: 72px; padding: 0 12px; }
+.edit-controls { display: none; gap: 8px; margin: 8px 0 0; }
+.editing .edit-controls { display: flex; flex-wrap: wrap; }
 h2 { font-size: 22px; line-height: 28px; font-weight: 600; letter-spacing: -0.016em; margin: 24px 0 8px; }
 .card h2, .sheet h2 { font-size: 17px; line-height: 22px; margin: 0 0 4px; }
 .eyebrow { font-size: 13px; line-height: 18px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink-3); margin: 0 0 8px; }
@@ -192,10 +189,9 @@ p { font-size: 17px; line-height: 22px; }
   right: 0;
   bottom: 0;
   display: flex;
-  gap: 8px;
-  align-items: center;
-  padding: 6px 12px calc(6px + env(safe-area-inset-bottom));
-  background: color-mix(in srgb, var(--bg-solid) 80%, transparent);
+  align-items: stretch;
+  padding: 4px 8px calc(4px + env(safe-area-inset-bottom));
+  background: color-mix(in srgb, var(--bg-solid) 94%, transparent);
   border-top: 0.5px solid var(--hairline);
   backdrop-filter: saturate(180%) blur(22px);
   -webkit-backdrop-filter: saturate(180%) blur(22px);
@@ -229,6 +225,10 @@ p { font-size: 17px; line-height: 22px; }
 }
 .pill a[aria-current="page"] { background: var(--accent-soft); color: var(--accent); }
 .plus {
+  position: fixed;
+  z-index: 31;
+  right: 16px;
+  bottom: calc(76px + env(safe-area-inset-bottom));
   width: 52px;
   height: 52px;
   min-width: 52px;
@@ -238,7 +238,6 @@ p { font-size: 17px; line-height: 22px; }
   box-shadow: var(--shadow-float);
   display: grid;
   place-items: center;
-  flex: none;
 }
 .sheet {
   border: 0;
@@ -347,7 +346,8 @@ button:disabled { opacity: 0.55; }
 .views a { min-height: 44px; display: grid; place-items: center; padding: 0 8px; border-radius: 12px; color: var(--ink-2); font-weight: 600; font-size: 15px; line-height: 20px; }
 .views a[aria-current="true"] { background: var(--accent-soft); color: var(--accent); }
 .timeline { position: relative; }
-.now-line { height: 2px; background: var(--now); margin: 8px 0 16px; border: 0; }
+.now-mark { display: flex; align-items: center; min-height: 12px; padding: 0 16px; }
+.now-mark span { display: block; height: 1px; width: 100%; background: var(--accent); }
 .check {
   width: 44px;
   height: 44px;
@@ -379,6 +379,97 @@ button:disabled { opacity: 0.55; }
 @media (prefers-reduced-motion: reduce) {
   * { scroll-behavior: auto !important; transition: none !important; }
 }
+.group-label {
+  margin: 18px 4px 8px;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+.group {
+  background: var(--card-solid);
+  border: 0.5px solid var(--hairline);
+  border-radius: 16px;
+  overflow: hidden;
+  margin-bottom: 8px;
+}
+.group-row {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 12px;
+  align-items: center;
+  min-height: 52px;
+  padding: 8px 16px;
+  color: inherit;
+  width: 100%;
+  text-align: left;
+}
+.group > * + * { border-top: 0.5px solid var(--hairline); }
+.group-pad { padding: 12px 16px; }
+.group-rose { background: color-mix(in srgb, var(--rose-soft) 70%, var(--card-solid)); }
+.rose-dot { background: var(--rose); }
+.trail { justify-self: end; color: var(--ink-2); font-size: 15px; line-height: 20px; }
+.row-open {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  min-height: 44px;
+  min-width: 0;
+  padding: 0;
+  background: none;
+  text-align: left;
+}
+.swipe { position: relative; overflow: hidden; background: var(--card-solid); }
+.swipe-face { position: relative; z-index: 1; background: var(--card-solid); }
+.swipe.open .swipe-face { transform: translateX(-104px); }
+.swipe-actions { position: absolute; top: 0; right: 0; bottom: 0; width: 104px; display: flex; }
+.swipe-delete {
+  width: 100%;
+  min-height: 52px;
+  height: 100%;
+  border-radius: 0;
+  background: var(--rose);
+  color: #fff;
+  font-size: 15px;
+  font-weight: 600;
+}
+.week .dow { font-size: 11px; line-height: 13px; font-weight: 600; color: var(--ink-3); letter-spacing: 0.04em; }
+.week .dom {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 600;
+}
+.week a[aria-current="date"] .dom { background: var(--accent); color: var(--on-accent); }
+.week a.is-today:not([aria-current="date"]) .dom { box-shadow: inset 0 0 0 1.5px var(--accent); }
+.segment {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  margin-bottom: 16px;
+  border-radius: 12px;
+  background: var(--sunk);
+}
+.segment a {
+  flex: 1;
+  min-height: 44px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  color: var(--ink-2);
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 600;
+  text-transform: capitalize;
+}
+.segment a[aria-current="true"] { background: var(--card-solid); color: var(--ink); box-shadow: var(--shadow-card); }
 @media (max-width: 380px) {
   h1, .screen h1 { font-size: 28px; line-height: 34px; }
   .hero-num { font-size: 28px; line-height: 34px; }

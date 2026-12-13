@@ -2,8 +2,8 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import { devices, webkit } from "@playwright/test";
 
-const phase = process.argv[2] === "after" ? "after" : "before";
-const dir = `docs/screenshots/polish/${phase}`;
+const phase = process.argv[2] === "polish2" ? "polish2" : process.argv[2] === "after" ? "after" : "before";
+const dir = phase === "polish2" ? "docs/screenshots/polish2" : `docs/screenshots/polish/${phase}`;
 mkdirSync(dir, { recursive: true });
 
 const phone = devices["iPhone 13"];
@@ -78,9 +78,22 @@ try {
     await page.getByRole("heading", { level: 1 }).waitFor();
     await page.waitForFunction(() => document.documentElement.dataset.theme === "system");
     await shoot(page, `home-${scheme}`);
+    if (phase === "polish2" && scheme === "light") {
+      await page.getByRole("button", { name: "Edit" }).click();
+      await shoot(page, "home-edit");
+      await page.getByRole("button", { name: "Done" }).click();
+    }
     await page.goto("http://localhost:3000/today", { waitUntil: "networkidle" });
-    await page.getByRole("heading", { name: "Today" }).waitFor();
+    await page.getByRole("heading", { level: 1 }).waitFor();
     await shoot(page, `today-${scheme}`);
+    if (phase === "polish2" && scheme === "light") {
+      const event = page.locator(".row-open").first();
+      if (await event.count()) {
+        await event.click();
+        await page.getByRole("button", { name: "Delete" }).waitFor();
+        await shoot(page, "row-actions");
+      }
+    }
     await page.goto("http://localhost:3000/money", { waitUntil: "networkidle" });
     await page.getByRole("heading", { name: "Money" }).waitFor();
     await shoot(page, `money-${scheme}`);

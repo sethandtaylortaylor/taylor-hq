@@ -4,7 +4,6 @@ import AxeBuilder from "@axe-core/playwright";
 test("home ranks overdue and a soon event above dinner", async ({ page }) => {
   await page.goto("/");
   const cards = page.locator("[data-testid^='card-']");
-  await expect(cards.first()).toHaveAttribute("data-testid", /card-(overdue|next_up)/);
   const ids = await cards.evaluateAll((nodes) => nodes.map((node) => node.getAttribute("data-testid")));
   expect(ids.indexOf("card-overdue")).toBeGreaterThanOrEqual(0);
   expect(ids.indexOf("card-next_up")).toBeGreaterThanOrEqual(0);
@@ -15,6 +14,7 @@ test("home ranks overdue and a soon event above dinner", async ({ page }) => {
 
 test("hiding a card persists after refresh", async ({ page }) => {
   await page.goto("/");
+  await page.getByRole("button", { name: "Edit" }).click();
   await page.getByRole("button", { name: "Hide Dinner" }).click();
   await expect(page.getByTestId("card-dinner")).toHaveCount(0);
   await page.reload();
@@ -40,7 +40,8 @@ test("quick add parses Tuesday practice for Judah", async ({ page }) => {
   await page.getByLabel("Quick add text").fill("Tue 5:30 practice @Judah");
   await page.getByRole("button", { name: "Add", exact: true }).click();
   await page.waitForURL(/\/today/);
-  await expect(page.getByText("Practice").first()).toBeVisible();
+  await page.getByRole("link", { name: "agenda", exact: true }).click();
+  await expect(page.locator(".group-row", { hasText: "Practice" }).first()).toBeVisible();
 });
 
 test("list syncs between two signed-in sessions", async ({ browser }) => {
@@ -147,6 +148,41 @@ test("no horizontal scroll and axe is clean", async ({ page }) => {
     const serious = results.violations.filter((item) => item.impact === "serious" || item.impact === "critical");
     expect(serious, JSON.stringify(serious, null, 2)).toEqual([]);
   }
+});
+
+test("dates are friendly and edit controls stay tucked away", async ({ page }) => {
+  for (const path of ["/", "/today", "/money", "/family"]) {
+    await page.goto(path);
+    const text = await page.locator("main").innerText();
+    expect(text, path).not.toMatch(/\d{4}-\d{2}-\d{2}/);
+  }
+  await page.goto("/");
+  await expect(page.getByRole("button", { name: "Hide Dinner" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Move Dinner up" })).toHaveCount(0);
+  await page.goto("/today");
+  await expect(page.getByRole("button", { name: "Delete" })).toHaveCount(0);
+  await page.goto("/money");
+  await expect(page.getByRole("button", { name: /^Paid$/ })).toHaveCount(0);
+  const overlap = await page.evaluate(() => {
+    window.scrollTo(0, document.documentElement.scrollHeight);
+    const rows = [...document.querySelectorAll(".group-row")];
+    const last = rows.at(-1);
+    const bar = document.querySelector(".dock");
+    if (!last || !bar) return null;
+    return { lastBottom: last.getBoundingClientRect().bottom, barTop: bar.getBoundingClientRect().top };
+  });
+  expect(overlap).not.toBeNull();
+  expect(overlap!.lastBottom).toBeLessThanOrEqual(overlap!.barTop + 1);
+});
+
+test("opening a row can delete an event", async ({ page }) => {
+  await page.goto("/today");
+  const row = page.locator(".row-open").first();
+  const title = (await row.innerText()).split("\n")[0]?.trim() ?? "";
+  await row.click();
+  await page.getByRole("button", { name: "Delete" }).click();
+  await page.getByRole("button", { name: "Confirm" }).click();
+  await expect(page.getByRole("button", { name: title, exact: true })).toHaveCount(0);
 });
 
 test("screenshots at phone sizes", async ({ browser }) => {

@@ -13,7 +13,6 @@ export function Shell({ ctx, children }: { ctx: AppContext; children: React.Reac
       <ThemeSync theme={ctx.prefs.theme} />
       <div className="screen">
         <header className="top">
-          <p className="brand">Taylor HQ</p>
           <Link href="/profile" aria-label="Profile and settings">
             <Avatar name={ctx.member.display_name} color={ctx.member.color_key} />
           </Link>

@@ -2,8 +2,9 @@ import Link from "next/link";
 import { completeChore, deleteEvent, saveEvent } from "@/app/actions";
 import { Empty } from "@/components/bits";
 import { ClientTime } from "@/components/client-time";
+import { SwipeRow } from "@/components/swipe-row";
 import { loadDomain } from "@/lib/domain";
-import { formatFloatingDate } from "@/lib/recurrence";
+import { friendlyDate, friendlyDayTitle, monthDayNumber, weekdayLetter } from "@/lib/format";
 import { requireContext } from "@/lib/session";
 import { localDate } from "@/lib/time";
 
@@ -16,18 +17,20 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
   const dayItems = domain.occurrences.filter((item) => (item.allDay ? item.startDate === date : item.startsAt && localDate(new Date(item.startsAt), ctx.household.time_zone) === date));
   const chores = domain.tasks.filter((task) => !task.parent_task_id && task.due_date === date && !task.completed_at);
   const week = weekDates(date);
-  const hours = new Date().getHours();
+  const title = friendlyDayTitle(date);
 
   return (
     <>
-      <h1>Today</h1>
+      <h1>{view === "day" ? title.title : "Today"}</h1>
+      {view === "day" ? <p className="subtitle">{title.subtitle}</p> : null}
       <div className="week" data-testid="week-strip">
         {week.map((day) => (
-          <Link key={day} href={`/today?view=${view}&date=${day}`} aria-current={day === date ? "date" : undefined} aria-label={day}>
-            <span className="meta">{day.slice(8)}</span>
+          <Link key={day} className={day === domain.today ? "is-today" : undefined} href={`/today?view=${view}&date=${day}`} aria-current={day === date ? "date" : undefined} aria-label={`${weekdayLetter(day)} ${monthDayNumber(day)}, ${friendlyDate(day, domain.today)}`}>
+            <span className="dow">{weekdayLetter(day)}</span>
+            <span className="dom">{monthDayNumber(day)}</span>
             <span className="dots">
               {domain.occurrences
-                .filter((item) => (item.startDate === day) || (item.startsAt && localDate(new Date(item.startsAt), ctx.household.time_zone) === day))
+                .filter((item) => item.startDate === day || (item.startsAt && localDate(new Date(item.startsAt), ctx.household.time_zone) === day))
                 .flatMap((item) => item.memberIds)
                 .slice(0, 3)
                 .map((id) => <i key={`${day}-${id}`} className="dot" data-member={domain.membersById.get(id)?.color_key ?? "seth"} />)}
@@ -35,79 +38,99 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
           </Link>
         ))}
       </div>
-      <div className="views">
+      <div className="segment">
         {["day", "week", "month", "agenda"].map((item) => (
           <Link key={item} href={`/today?view=${item}&date=${date}`} aria-current={view === item ? "true" : undefined}>{item}</Link>
         ))}
       </div>
       {view === "day" ? (
         <section>
-          {date === domain.today ? <hr className="now-line" aria-label="Now" data-hour={hours} /> : null}
-          {dayItems.length === 0 ? <Empty title="Nothing on this day. Add what the family needs to remember." /> : null}
-          {dayItems.map((item) => (
-            <article key={`${item.eventId}-${item.originalStart ?? item.startDate}`} className="card" data-testid={item.title === "Piano" ? "piano" : undefined}>
-              <p className="eyebrow">{item.category}</p>
-              <h2>{item.title}</h2>
-              <p className="muted">
-                {item.allDay ? <span data-testid="all-day-date">{formatFloatingDate(item.startDate ?? date)}</span> : item.startsAt ? <ClientTime iso={item.startsAt} /> : null}
-                {item.location ? ` · ${item.location}` : ""}
-              </p>
-              {item.recurring && item.originalStart ? (
-                <form action={saveEvent}>
+          {dayItems.length === 0 ? <Empty title="Nothing on this day. Add what the family needs to remember." /> : (
+            <div className="group">
+              {date === domain.today ? <div className="now-mark"><span className="sr-only">Now</span><span /></div> : null}
+              {dayItems.map((item) => (
+                <SwipeRow
+                  key={`${item.eventId}-${item.originalStart ?? item.startDate}`}
+                  testId={item.title === "Piano" ? "piano" : undefined}
+                  title={item.title}
+                  detail={
+                    <>
+                      {item.allDay ? <span data-testid="all-day-date">{friendlyDate(item.startDate ?? date, domain.today)}</span> : item.startsAt ? <ClientTime iso={item.startsAt} /> : null}
+                      {item.location ? ` · ${item.location}` : ""}
+                    </>
+                  }
+                  leading={<span className="dot" data-member={domain.membersById.get(item.memberIds[0] ?? "")?.color_key ?? "seth"} />}
+                  actions={
+                    <form action={deleteEvent}>
+                      <input type="hidden" name="event_id" value={item.eventId} />
+                      <input type="hidden" name="scope" value={item.recurring ? "one" : "series"} />
+                      <input type="hidden" name="original_start" value={item.originalStart ?? ""} />
+                      <button className="swipe-delete" type="submit">Confirm</button>
+                    </form>
+                  }
+                />
+              ))}
+            </div>
+          )}
+          <p className="group-label">Chores</p>
+          {chores.length === 0 ? <Empty title="No chores due this day." /> : (
+            <div className="group">
+              {chores.map((task) => (
+                <form key={task.id} action={completeChore} className="group-row">
+                  <input type="hidden" name="task" value={task.id} />
+                  <button className="check" type="submit" aria-label={`Complete ${task.title}`} />
+                  <div><strong>{task.title}</strong><p className="meta">{friendlyDate(task.due_date ?? date, domain.today)}</p></div>
+                </form>
+              ))}
+            </div>
+          )}
+          {dayItems.some((item) => item.recurring && item.originalStart) ? (
+            <details className="card">
+              <summary className="tap">Change one repeating event</summary>
+              {dayItems.filter((item) => item.recurring && item.originalStart).map((item) => (
+                <form key={item.eventId} action={saveEvent}>
                   <input type="hidden" name="event_id" value={item.eventId} />
-                  <input type="hidden" name="original_start" value={item.originalStart} />
+                  <input type="hidden" name="original_start" value={item.originalStart ?? ""} />
                   <input type="hidden" name="scope" value="one" />
                   <input type="hidden" name="title" value={`${item.title} (just this one)`} />
                   <input type="hidden" name="date" value={date} />
                   <input type="hidden" name="time" value="18:30" />
-                  <button className="chip" type="submit">Change this event only</button>
+                  <button className="chip" type="submit">Change {item.title}</button>
                 </form>
-              ) : null}
-              <form action={deleteEvent}>
-                <input type="hidden" name="event_id" value={item.eventId} />
-                <input type="hidden" name="scope" value={item.recurring ? "one" : "series"} />
-                <input type="hidden" name="original_start" value={item.originalStart ?? ""} />
-                <button className="chip" type="submit">Delete</button>
-              </form>
-            </article>
-          ))}
-          <h2>Chores</h2>
-          {chores.length === 0 ? <Empty title="No chores due this day." /> : null}
-          {chores.map((task) => (
-            <form key={task.id} action={completeChore} className="card row">
-              <input type="hidden" name="task" value={task.id} />
-              <button className="check" type="submit" aria-label={`Complete ${task.title}`}>{task.title}</button>
-            </form>
-          ))}
+              ))}
+            </details>
+          ) : null}
         </section>
       ) : null}
       {view === "week" ? (
-        <section>
+        <section className="group">
           {week.map((day) => (
-            <article key={day} className="card">
-              <p className="eyebrow">{formatFloatingDate(day)}</p>
-              {domain.occurrences.filter((item) => item.startDate === day || (item.startsAt && localDate(new Date(item.startsAt), ctx.household.time_zone) === day)).map((item) => (
-                <p key={`${day}-${item.eventId}-${item.originalStart}`}>{item.title}</p>
-              ))}
-            </article>
+            <div key={day} className="group-row">
+              <div>
+                <strong>{friendlyDate(day, domain.today)}</strong>
+                {domain.occurrences.filter((item) => item.startDate === day || (item.startsAt && localDate(new Date(item.startsAt), ctx.household.time_zone) === day)).map((item) => (
+                  <p key={`${day}-${item.eventId}-${item.originalStart}`} className="meta">{item.title}</p>
+                ))}
+              </div>
+            </div>
           ))}
         </section>
       ) : null}
       {view === "month" ? (
-        <div className="week" style={{ gridTemplateColumns: "repeat(7, minmax(0, 1fr))" }}>
-          {monthGrid(date).map((day) => (
-            <Link key={day || "x"} href={day ? `/today?view=day&date=${day}` : "/today"} aria-label={day || "empty"}>{day ? day.slice(8) : ""}</Link>
+        <div className="week month-grid">
+          {monthGrid(date).map((day, index) => (
+            <Link key={day || `empty-${index}`} href={day ? `/today?view=day&date=${day}` : "/today"} aria-label={day ? friendlyDate(day, domain.today) : "empty"}>{day ? monthDayNumber(day) : ""}</Link>
           ))}
         </div>
       ) : null}
       {view === "agenda" ? (
-        <section>
+        <section className="group">
           {domain.occurrences.length === 0 ? <Empty title="The agenda is clear." /> : null}
           {domain.occurrences.slice(0, 20).map((item) => (
-            <p key={`${item.eventId}-${item.originalStart ?? item.startDate}`} className="row">
-              <span>{item.allDay ? formatFloatingDate(item.startDate ?? date) : item.startsAt ? <ClientTime iso={item.startsAt} /> : ""}</span>
-              <span>{item.title}</span>
-            </p>
+            <div key={`${item.eventId}-${item.originalStart ?? item.startDate}`} className="group-row">
+              <div><strong>{item.title}</strong></div>
+              <span className="trail nums">{item.allDay ? friendlyDate(item.startDate ?? date, domain.today) : item.startsAt ? <ClientTime iso={item.startsAt} /> : ""}</span>
+            </div>
           ))}
         </section>
       ) : null}
