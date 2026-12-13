@@ -1,3 +1,4 @@
+import { Plus } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 import { quickAdd } from "@/app/actions";
@@ -25,7 +26,7 @@ export function Shell({ ctx, children }: { ctx: AppContext; children: React.Reac
       <div className="dock">
         <Nav />
         <button className="plus" popoverTarget="quick-add" aria-label="Quick add" data-testid="quick-add">
-          +
+          <Plus size={26} strokeWidth={1.75} aria-hidden />
         </button>
       </div>
       <div id="quick-add" popover="auto" className="sheet">

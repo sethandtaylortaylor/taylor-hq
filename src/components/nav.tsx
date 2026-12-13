@@ -21,6 +21,7 @@ export function Nav() {
         return (
           <Link key={tab.href} href={tab.href} aria-current={current ? "page" : undefined} data-testid={tab.test} aria-label={tab.label}>
             <Icon size={22} strokeWidth={1.75} aria-hidden />
+            <span>{tab.label}</span>
           </Link>
         );
       })}

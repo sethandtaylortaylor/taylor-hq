@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-13 — Visual polish
+
+iPhone Safari was drawing Times. `font: inherit` on `body` came after the sans `font-family` and reset it, so WebKit used its standard face. The stack now sits on `html`, system font first.
+
+- Type scale, inset cards, frosted tab bar, and form controls tightened to a calmer iPhone layout. Oat, sage, and pine stay.
+- The service worker is network-first for pages and CSS, names its cache by version, and deletes older caches on activate.
+
 ## 2026-12-13 — Password sign-in
 
 The free Supabase mailbox sends about two emails an hour, so magic-link sign-in was unusable. Seth chose email and password.
