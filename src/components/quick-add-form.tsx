@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { quickAdd } from "@/app/actions";
+import { ChoiceField } from "@/components/fields";
 import { describeQuickAdd, parseQuickAdd } from "@/lib/parser";
 
 const REPEATS = [
@@ -41,19 +42,8 @@ export function QuickAddForm({ members, timeZone }: { members: { id: string; dis
         <span>Say it simply</span>
         <textarea name="text" required placeholder="every Tue 5:30 practice @Judah" aria-label="Quick add text" value={text} onChange={(event) => setText(event.target.value)} />
       </label>
-      <label className="field">
-        <span>Repeat</span>
-        <select name="repeat" aria-label="Repeat" value={repeat} onChange={(event) => setRepeat(event.target.value)}>
-          {REPEATS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
-        </select>
-      </label>
-      <label className="field">
-        <span>Person</span>
-        <select name="person" aria-label="Person" value={person} onChange={(event) => setPerson(event.target.value)}>
-          <option value="">Anyone</option>
-          {members.map((member) => <option key={member.id} value={member.id}>{member.display_name}</option>)}
-        </select>
-      </label>
+      <ChoiceField name="repeat" label="Repeat" defaultValue={repeat} onValue={setRepeat} options={REPEATS} />
+      <ChoiceField name="person" label="Person" defaultValue={person} onValue={setPerson} options={[{ value: "", label: "Anyone" }, ...members.map((member) => ({ value: member.id, label: member.display_name }))]} />
       <p className="meta" data-testid="quick-preview">{preview}</p>
       <div className="chip-row">
         <button className="primary" type="submit">Add</button>

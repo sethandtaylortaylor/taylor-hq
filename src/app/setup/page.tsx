@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { saveSetupChores, saveSetupFamily, saveSetupList, saveSetupPay, saveSetupRhythm } from "@/app/setup/actions";
 import { BillSetup } from "@/components/bill-setup";
+import { ChoiceField, DateField, MoneyField } from "@/components/fields";
 import { requireContext } from "@/lib/session";
+import { localDate } from "@/lib/time";
 
 const STEPS = [
   { id: "family", label: "Family" },
@@ -13,6 +15,8 @@ const STEPS = [
 ] as const;
 
 const COLORS = ["seth", "taylor", "zayn", "judah", "maizy", "mclaren"] as const;
+const COLOR_OPTIONS = COLORS.map((color) => ({ value: color, label: color.charAt(0).toUpperCase() + color.slice(1) }));
+const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"].map((day, index) => ({ value: String(index), label: day }));
 
 export default async function SetupPage({ searchParams }: { searchParams: Promise<{ step?: string; error?: string }> }) {
   const query = await searchParams;
@@ -20,6 +24,7 @@ export default async function SetupPage({ searchParams }: { searchParams: Promis
   const index = STEPS.findIndex((item) => item.id === step);
   const ctx = await requireContext();
   const following = STEPS[index + 1]?.id;
+  const today = localDate(new Date(), ctx.household.time_zone);
 
   return (
     <main className="auth setup">
@@ -31,8 +36,8 @@ export default async function SetupPage({ searchParams }: { searchParams: Promis
       </div>
       {query.error ? <p className="banner error" role="status">{query.error}</p> : null}
       {step === "family" ? <FamilyStep members={ctx.members} /> : null}
-      {step === "pay" ? <PayStep members={ctx.members} /> : null}
-      {step === "bills" ? <BillSetup /> : null}
+      {step === "pay" ? <PayStep members={ctx.members} today={today} /> : null}
+      {step === "bills" ? <BillSetup today={today} /> : null}
       {step === "rhythm" ? <RhythmStep members={ctx.members} /> : null}
       {step === "chores" ? <ChoreStep members={ctx.members} /> : null}
       {step === "list" ? <ListStep /> : null}
@@ -48,11 +53,7 @@ function FamilyStep({ members }: { members: { id: string; display_name: string; 
         <fieldset key={member.id} className="card">
           <input type="hidden" name="existing_id" value={member.id} />
           <label className="field"><span>Name</span><input name="existing_name" defaultValue={member.display_name} aria-label={`${member.display_name} name`} required /></label>
-          <label className="field"><span>Color</span>
-            <select name="existing_color" defaultValue={member.color_key} aria-label={`${member.display_name} color`}>
-              {COLORS.map((color) => <option key={color} value={color}>{color}</option>)}
-            </select>
-          </label>
+          <ChoiceField name="existing_color" label={`${member.display_name} color`} defaultValue={member.color_key} options={COLOR_OPTIONS} />
           <p className="meta">{member.role === "child" ? "Kid" : "Adult"}{member.role === "adult" ? "" : " · no login"}</p>
         </fieldset>
       ))}
@@ -60,17 +61,8 @@ function FamilyStep({ members }: { members: { id: string; display_name: string; 
       {[0, 1, 2].map((slot) => (
         <fieldset key={slot} className="card">
           <label className="field"><span>Name</span><input name="new_name" aria-label={`New person ${slot + 1}`} /></label>
-          <label className="field"><span>Role</span>
-            <select name="new_role" aria-label={`New person ${slot + 1} role`} defaultValue="child">
-              <option value="adult">Adult</option>
-              <option value="child">Kid</option>
-            </select>
-          </label>
-          <label className="field"><span>Color</span>
-            <select name="new_color" aria-label={`New person ${slot + 1} color`} defaultValue="taylor">
-              {COLORS.map((color) => <option key={color} value={color}>{color}</option>)}
-            </select>
-          </label>
+          <ChoiceField name="new_role" label={`New person ${slot + 1} role`} defaultValue="child" options={[{ value: "adult", label: "Adult" }, { value: "child", label: "Kid" }]} />
+          <ChoiceField name="new_color" label={`New person ${slot + 1} color`} defaultValue="taylor" options={COLOR_OPTIONS} />
         </fieldset>
       ))}
       <button className="primary" type="submit">Save family</button>
@@ -78,35 +70,23 @@ function FamilyStep({ members }: { members: { id: string; display_name: string; 
   );
 }
 
-function PayStep({ members }: { members: { id: string; display_name: string; role: string }[] }) {
+function PayStep({ members, today }: { members: { id: string; display_name: string; role: string }[]; today: string }) {
   const adults = members.filter((member) => member.role === "adult");
   return (
     <form action={saveSetupPay}>
       <fieldset className="card">
         <p className="eyebrow">Checking</p>
-        <label className="field"><span>Starting balance</span><input name="opening" inputMode="decimal" placeholder="1000" aria-label="Starting balance" /></label>
-        <label className="field"><span>As of</span><input name="opening_on" type="date" aria-label="Starting balance date" /></label>
+        <MoneyField name="opening" label="Starting balance" placeholder="0.00" />
+        <DateField name="opening_on" label="Starting balance date" today={today} />
       </fieldset>
       {(["a", "b"] as const).map((slot, index) => (
         <fieldset key={slot} className="card">
           <p className="eyebrow">Paycheck {index + 1}</p>
-          <label className="field"><span>Name</span><input name={`name_${slot}`} placeholder={index === 0 ? "Alex payday" : "Blake payday"} aria-label={`Paycheck ${index + 1} name`} /></label>
-          <label className="field"><span>Who earns it</span>
-            <select name={`earner_${slot}`} aria-label={`Paycheck ${index + 1} earner`} defaultValue={adults[index]?.id ?? ""}>
-              <option value="">Household</option>
-              {adults.map((member) => <option key={member.id} value={member.id}>{member.display_name}</option>)}
-            </select>
-          </label>
-          <label className="field"><span>Amount</span><input name={`amount_${slot}`} inputMode="decimal" placeholder="2000" aria-label={`Paycheck ${index + 1} amount`} /></label>
-          <label className="field"><span>Schedule</span>
-            <select name={`schedule_${slot}`} aria-label={`Paycheck ${index + 1} schedule`} defaultValue="biweekly">
-              <option value="weekly">Weekly</option>
-              <option value="biweekly">Every 2 weeks</option>
-              <option value="twice">Twice a month</option>
-              <option value="monthly">Monthly</option>
-            </select>
-          </label>
-          <label className="field"><span>Next payday</span><input name={`next_${slot}`} type="date" aria-label={`Paycheck ${index + 1} next payday`} /></label>
+          <label className="field"><span>Name</span><input name={`name_${slot}`} placeholder="Paycheck name" aria-label={`Paycheck ${index + 1} name`} /></label>
+          <ChoiceField name={`earner_${slot}`} label={`Paycheck ${index + 1} earner`} defaultValue={adults[index]?.id ?? ""} options={[{ value: "", label: "Household" }, ...adults.map((member) => ({ value: member.id, label: member.display_name }))]} />
+          <MoneyField name={`amount_${slot}`} label={`Paycheck ${index + 1} amount`} placeholder="0.00" />
+          <ChoiceField name={`schedule_${slot}`} label={`Paycheck ${index + 1} schedule`} defaultValue="biweekly" options={[{ value: "weekly", label: "Weekly" }, { value: "biweekly", label: "Every 2 weeks" }, { value: "twice", label: "Twice a month" }, { value: "monthly", label: "Monthly" }]} />
+          <DateField name={`next_${slot}`} label={`Paycheck ${index + 1} next payday`} today={today} />
         </fieldset>
       ))}
       <button className="primary" type="submit">Save paychecks</button>
@@ -119,18 +99,9 @@ function RhythmStep({ members }: { members: { id: string; display_name: string }
     <form action={saveSetupRhythm}>
       {[0, 1].map((slot) => (
         <fieldset key={slot} className="card">
-          <label className="field"><span>Event</span><input name="event_title" placeholder={slot === 0 ? "Sunday service" : "Soccer practice"} aria-label={`Event ${slot + 1} title`} /></label>
-          <label className="field"><span>Person</span>
-            <select name="event_person" aria-label={`Event ${slot + 1} person`}>
-              <option value="">Household</option>
-              {members.map((member) => <option key={member.id} value={member.id}>{member.display_name}</option>)}
-            </select>
-          </label>
-          <label className="field"><span>Day</span>
-            <select name="event_day" aria-label={`Event ${slot + 1} day`} defaultValue={slot === 0 ? "0" : "2"}>
-              {["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"].map((day, index) => <option key={day} value={index}>{day}</option>)}
-            </select>
-          </label>
+          <label className="field"><span>Event</span><input name="event_title" placeholder="Weekly event" aria-label={`Event ${slot + 1} title`} /></label>
+          <ChoiceField name="event_person" label={`Event ${slot + 1} person`} defaultValue="" options={[{ value: "", label: "Household" }, ...members.map((member) => ({ value: member.id, label: member.display_name }))]} />
+          <ChoiceField name="event_day" label={`Event ${slot + 1} day`} defaultValue={slot === 0 ? "0" : "2"} options={DAYS} />
           <label className="field"><span>Time</span><input name="event_time" type="time" defaultValue={slot === 0 ? "10:00" : "17:30"} aria-label={`Event ${slot + 1} time`} /></label>
           <p className="meta">Repeats every week.</p>
         </fieldset>
@@ -144,7 +115,7 @@ function ChoreStep({ members }: { members: { id: string; display_name: string; r
   const kids = members.filter((member) => member.role === "child");
   return (
     <form action={saveSetupChores}>
-      <label className="field"><span>Chore</span><input name="chore_title" placeholder="Dishes" aria-label="Chore title" /></label>
+      <label className="field"><span>Chore</span><input name="chore_title" placeholder="Chore name" aria-label="Chore title" /></label>
       <p className="meta">It rotates each week among the kids you check.</p>
       <div className="chip-row">
         {kids.map((kid) => (

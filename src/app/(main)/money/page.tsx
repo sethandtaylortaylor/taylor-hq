@@ -1,11 +1,15 @@
 import Link from "next/link";
 import { payBill } from "@/app/actions";
-import { receivePaycheck, saveOpening } from "@/app/money/actions";
-import { deleteBill, deletePaycheck, saveBillDetails, savePaycheckDetails } from "@/app/setup/actions";
+import { saveOpening } from "@/app/money/actions";
+import { deleteBill, saveBillDetails } from "@/app/setup/actions";
 import { Empty } from "@/components/bits";
 import { Checkbook, PaidToggle, type BookEntry } from "@/components/checkbook";
+import { DateField, MoneyField } from "@/components/fields";
+import { ForecastCard } from "@/components/forecast-card";
+import { PaycheckList } from "@/components/paychecks";
 import { loadDomain } from "@/lib/domain";
-import { formatCents, friendlyDate, friendlyPayday, weekdayDate } from "@/lib/format";
+import { buildForecast, forecastHorizon, monthEnd, upcomingPaychecks, type PaySource, type StoredPaycheck } from "@/lib/forecast";
+import { formatCents, friendlyDate, friendlyPayday } from "@/lib/format";
 import { registerBalances } from "@/lib/register";
 import { requireContext } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
@@ -60,6 +64,40 @@ export default async function MoneyPage() {
     };
   });
   book.sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt));
+  const { data: sourceRows } = await supabase.from("income_sources").select("id, name, amount_cents, rrule, dtstart, earner_member_id, active").eq("household_id", ctx.household.id).eq("active", true);
+  const { data: payRows } = await supabase.from("paychecks").select("id, income_source_id, expected_date, expected_cents, status").eq("household_id", ctx.household.id);
+  const who = new Map(ctx.members.map((member) => [member.id, member.display_name]));
+  const sources: PaySource[] = (sourceRows ?? []).map((source) => ({
+    id: source.id as string,
+    name: source.name as string,
+    amountCents: Number(source.amount_cents),
+    rrule: source.rrule as string,
+    dtstart: source.dtstart as string,
+    who: source.earner_member_id ? who.get(source.earner_member_id as string) ?? "" : "",
+  }));
+  const stored: StoredPaycheck[] = (payRows ?? []).map((row) => ({
+    id: row.id as string,
+    incomeSourceId: row.income_source_id as string,
+    date: row.expected_date as string,
+    amountCents: Number(row.expected_cents),
+    status: row.status as StoredPaycheck["status"],
+  }));
+  const upcoming = upcomingPaychecks(sources, stored, domain.today, forecastHorizon(domain.today, 8));
+  const futureDeposits = book.filter((entry) => entry.date > domain.today && entry.amountCents > 0 && entry.link !== "Paycheck").map((entry) => ({
+    id: entry.id,
+    date: entry.date,
+    amountCents: entry.amountCents,
+    name: entry.payee,
+  }));
+  const forecast = buildForecast({
+    asOf: domain.today,
+    currentCents: balances.currentCents,
+    horizon: forecastHorizon(domain.today, 6),
+    monthEnd: monthEnd(domain.today),
+    paychecks: upcoming.map((item) => ({ id: item.id ?? `${item.incomeSourceId}-${item.date}`, date: item.date, amountCents: item.amountCents, status: "expected" as const, name: item.name })),
+    bills: domain.payments.map((payment) => ({ id: payment.id, date: payment.due_date, amountCents: Number(payment.amount_cents), status: payment.status, name: payment.name })),
+    deposits: futureDeposits,
+  });
   const gap = domain.cash.nextPeriod?.gapCents ?? 0;
   const others = domain.accounts.filter((item) => item.kind !== "checking");
   return (
@@ -82,12 +120,13 @@ export default async function MoneyPage() {
           <p className="eyebrow">Checking</p>
           <h2>Add a starting balance</h2>
           <form action={saveOpening}>
-            <label className="field"><span>Starting balance</span><input name="amount" inputMode="decimal" required aria-label="Starting balance" placeholder="1000" /></label>
-            <label className="field"><span>As of</span><input name="date" type="date" required defaultValue={domain.today} aria-label="Starting balance date" /></label>
+            <MoneyField name="amount" label="Starting balance" required />
+            <DateField name="date" label="Starting balance date" defaultValue={domain.today} today={domain.today} required />
             <button className="primary" type="submit">Save checking</button>
           </form>
         </article>
       )}
+      <ForecastCard forecast={forecast} />
       <Checkbook entries={book} today={domain.today} members={ctx.members.map((member) => ({ id: member.id, display_name: member.display_name }))} />
       {domain.paychecks.length === 0 ? (
         <Empty title="Add a paycheck and your bills, and this page will show what's left." action={<Link className="primary tap" href="/setup?step=pay">Add your paycheck</Link>} />
@@ -106,43 +145,7 @@ export default async function MoneyPage() {
           {domain.cash.nextPeriod.shortfall ? <p className="meta">Shortfall. Projected bills are more than the paycheck.</p> : <p className="ok">The next paycheck covers the bills.</p>}
         </article>
       ) : null}
-      <p className="group-label" id="paychecks">Paychecks</p>
-      {domain.paychecks.length === 0 ? <p className="meta">No paychecks yet.</p> : (
-        <div className="group">
-          {domain.paychecks.filter((paycheck) => paycheck.status === "expected").filter((paycheck, index, all) => all.findIndex((item) => item.name === paycheck.name) === index).map((paycheck) => (
-            <div key={paycheck.id}>
-              <details className="editor">
-                <summary>
-                  <span className="group-row">
-                    <div>
-                      <strong>{paycheck.name}</strong>
-                      <p className="meta">{weekdayDate(paycheck.expected_date)}</p>
-                    </div>
-                    <span className="trail nums">{formatCents(paycheck.expected_cents)}</span>
-                  </span>
-                </summary>
-                <div className="group-pad">
-                  <p className="eyebrow">Paycheck</p>
-                  <form action={receivePaycheck}>
-                    <input type="hidden" name="paycheck_id" value={paycheck.id} />
-                    <button className="primary" type="submit">Mark {paycheck.name} received</button>
-                  </form>
-                  <form action={savePaycheckDetails}>
-                    <input type="hidden" name="paycheck_id" value={paycheck.id} />
-                    <label className="field"><span>Amount</span><input name="amount" inputMode="decimal" defaultValue={(paycheck.expected_cents / 100).toFixed(2)} aria-label={`${paycheck.name} amount`} required /></label>
-                    <label className="field"><span>Date</span><input name="date" type="date" defaultValue={paycheck.expected_date} aria-label={`${paycheck.name} date`} required /></label>
-                    <button className="primary" type="submit">Save {paycheck.name}</button>
-                  </form>
-                  <form action={deletePaycheck}>
-                    <input type="hidden" name="paycheck_id" value={paycheck.id} />
-                    <button className="chip rose" type="submit">Delete {paycheck.name}</button>
-                  </form>
-                </div>
-              </details>
-            </div>
-          ))}
-        </div>
-      )}
+      <PaycheckList items={upcoming} deposits={futureDeposits} today={domain.today} members={ctx.members.map((member) => ({ id: member.id, display_name: member.display_name }))} />
       <p className="group-label" id="bills">Bills</p>
       {domain.payments.length === 0 ? <Empty title="No bills yet. Add one from the plus button." /> : (
         <div className="group">
@@ -162,8 +165,8 @@ export default async function MoneyPage() {
                 <form action={saveBillDetails}>
                   <input type="hidden" name="bill_id" value={payment.bill_id} />
                   <label className="field"><span>Name</span><input name="name" defaultValue={payment.name} aria-label={`Edit ${payment.name}`} required /></label>
-                  <label className="field"><span>Amount</span><input name="amount" inputMode="decimal" defaultValue={(Number(payment.amount_cents) / 100).toFixed(2)} aria-label={`${payment.name} amount`} required /></label>
-                  <label className="field"><span>Due</span><input name="due" type="date" defaultValue={payment.due_date} aria-label={`${payment.name} due`} required /></label>
+                  <MoneyField name="amount" label={`${payment.name} amount`} defaultValue={(Number(payment.amount_cents) / 100).toFixed(2)} required />
+                  <DateField name="due" label={`${payment.name} due`} defaultValue={payment.due_date} today={domain.today} required />
                   <label className="row"><input type="checkbox" name="autopay" /> Autopay</label>
                   <button className="primary" type="submit">Save {payment.name}</button>
                 </form>

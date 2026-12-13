@@ -24,7 +24,29 @@ export function scheduleRrule(schedule: PaySchedule): string {
   return "FREQ=MONTHLY";
 }
 
-export function expandPayDates(start: string, schedule: PaySchedule, count = 6): string[] {
+/** Next date in a stored paycheck rule. `FREQ=ONCE` does not repeat. */
+export function stepPayDate(date: string, rrule: string): string | null {
+  if (!rrule || rrule === "FREQ=ONCE") return null;
+  if (rrule.includes("FREQ=WEEKLY")) {
+    const interval = Number(/INTERVAL=(\d+)/.exec(rrule)?.[1] ?? "1");
+    return addDaysYmd(date, 7 * (Number.isFinite(interval) && interval > 0 ? interval : 1));
+  }
+  if (rrule.includes("BYMONTHDAY")) return addDaysYmd(date, 15);
+  if (rrule.includes("FREQ=MONTHLY")) {
+    const [year, month, day] = date.split("-").map(Number);
+    const next = new Date(Date.UTC(year!, month!, 1, 12));
+    const last = new Date(Date.UTC(next.getUTCFullYear(), next.getUTCMonth() + 1, 0)).getUTCDate();
+    const clamped = Math.min(day!, last);
+    return `${next.getUTCFullYear()}-${pad(next.getUTCMonth() + 1)}-${pad(clamped)}`;
+  }
+  if (rrule.includes("FREQ=YEARLY")) {
+    const [year, month, day] = date.split("-").map(Number);
+    return `${year! + 1}-${pad(month!)}-${pad(day!)}`;
+  }
+  return null;
+}
+
+export function expandPayDates(start: string, schedule: PaySchedule, count = 8): string[] {
   const dates = [start];
   let cursor = start;
   for (let index = 1; index < count; index += 1) {

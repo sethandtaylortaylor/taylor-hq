@@ -4,6 +4,7 @@ import { formatCents, friendlyDate, friendlyPayday, weekdayDate } from "@/lib/fo
 import { eventsToIcs } from "@/lib/ics";
 import { logEvent } from "@/lib/logger";
 import { describeQuickAdd, parseQuickAdd } from "@/lib/parser";
+import { buildForecast, monthEnd, monthMovement, upcomingPaychecks } from "@/lib/forecast";
 import { registerBalances } from "@/lib/register";
 import { rotationAssignee } from "@/lib/schedule";
 import { hideCard, rankHomeCards } from "@/lib/ranking";
@@ -281,6 +282,78 @@ describe("checkbook", () => {
     });
     expect(result.currentCents).toBe(130000);
     expect(result.clearedCents).toBe(150000);
+  });
+});
+
+describe("checkbook labels and forecast", () => {
+  it("labels a month as money in and money out", () => {
+    expect(monthMovement([50000, -20000, -14600, -2000])).toEqual({ inCents: 50000, outCents: 36600 });
+  });
+
+  it("puts the low point before payday and adds the paycheck on payday", () => {
+    const forecast = buildForecast({
+      asOf: "2026-12-13",
+      currentCents: 100000,
+      horizon: "2027-01-24",
+      monthEnd: monthEnd("2026-12-13"),
+      paychecks: [{ id: "pay", date: "2026-12-16", amountCents: 200000, status: "expected", name: "Work" }],
+      bills: [{ id: "water", date: "2026-12-14", amountCents: 6200, status: "unpaid", name: "Water" }],
+      deposits: [],
+    });
+    expect(forecast.lowestCents).toBe(93800);
+    expect(forecast.onPaydayCents).toBe(293800);
+    expect(forecast.warning).toBe(false);
+  });
+
+  it("drops a skipped paycheck from the forecast", () => {
+    const kept = upcomingPaychecks(
+      [{ id: "src", name: "Work", amountCents: 200000, rrule: "FREQ=WEEKLY;INTERVAL=2", dtstart: "2026-12-16", who: "Alex" }],
+      [{ id: "pay", incomeSourceId: "src", date: "2026-12-16", amountCents: 200000, status: "missed" }],
+      "2026-12-13",
+      "2026-12-20",
+    );
+    expect(kept).toEqual([]);
+    const forecast = buildForecast({
+      asOf: "2026-12-13",
+      currentCents: 100000,
+      horizon: "2027-01-24",
+      monthEnd: "2026-12-31",
+      paychecks: [{ id: "pay", date: "2026-12-16", amountCents: 200000, status: "missed", name: "Work" }],
+      bills: [{ id: "water", date: "2026-12-14", amountCents: 6200, status: "unpaid", name: "Water" }],
+      deposits: [],
+    });
+    expect(forecast.onPaydayCents).toBeNull();
+    expect(forecast.timeline.some((row) => row.kind === "paycheck")).toBe(false);
+    expect(forecast.lowestCents).toBe(93800);
+  });
+
+  it("shows a one-off future deposit on the timeline and not in today's balance", () => {
+    const forecast = buildForecast({
+      asOf: "2026-12-13",
+      currentCents: 100000,
+      horizon: "2027-01-24",
+      monthEnd: "2026-12-31",
+      paychecks: [],
+      bills: [],
+      deposits: [{ id: "bonus", date: "2026-12-20", amountCents: 50000, name: "Bonus" }],
+    });
+    expect(forecast.currentCents).toBe(100000);
+    expect(forecast.timeline.map((row) => row.name)).toContain("Bonus");
+    expect(forecast.timeline.find((row) => row.name === "Bonus")?.balanceCents).toBe(150000);
+  });
+
+  it("warns when a projection goes below zero", () => {
+    const forecast = buildForecast({
+      asOf: "2026-12-13",
+      currentCents: 1000,
+      horizon: "2027-01-24",
+      monthEnd: "2026-12-31",
+      paychecks: [{ id: "pay", date: "2026-12-20", amountCents: 500, status: "expected", name: "Work" }],
+      bills: [{ id: "rent", date: "2026-12-14", amountCents: 5000, status: "unpaid", name: "Rent" }],
+      deposits: [],
+    });
+    expect(forecast.lowestCents).toBeLessThan(0);
+    expect(forecast.warning).toBe(true);
   });
 });
 

@@ -3,10 +3,14 @@ import { retireMember, saveMemberDetails } from "@/app/setup/actions";
 import { requireContext } from "@/lib/session";
 import { loadDomain } from "@/lib/domain";
 import { Avatar, Empty } from "@/components/bits";
+import { ChoiceField, DateField } from "@/components/fields";
+import { localDate } from "@/lib/time";
 
 export default async function FamilyPage() {
   const ctx = await requireContext();
   const domain = await loadDomain(ctx);
+  const today = localDate(new Date(), ctx.household.time_zone);
+  const colors = ["seth", "taylor", "zayn", "judah", "maizy", "mclaren"].map((color) => ({ value: color, label: color.charAt(0).toUpperCase() + color.slice(1) }));
   return (
     <>
       <h1>Family</h1>
@@ -43,12 +47,8 @@ export default async function FamilyPage() {
               <form action={saveMemberDetails}>
                 <input type="hidden" name="member_id" value={member.id} />
                 <label className="field"><span>Name</span><input name="name" defaultValue={member.display_name} aria-label={`Edit ${member.display_name}`} required /></label>
-                <label className="field"><span>Color</span>
-                  <select name="color" defaultValue={member.color_key} aria-label={`${member.display_name} color`}>
-                    {["seth", "taylor", "zayn", "judah", "maizy", "mclaren"].map((color) => <option key={color} value={color}>{color}</option>)}
-                  </select>
-                </label>
-                <label className="field"><span>Birthday</span><input name="birthdate" type="date" defaultValue={member.birthdate ?? ""} aria-label={`${member.display_name} birthday`} /></label>
+                <ChoiceField name="color" label={`${member.display_name} color`} defaultValue={member.color_key} options={colors} />
+                <DateField name="birthdate" label={`${member.display_name} birthday`} defaultValue={member.birthdate ?? ""} today={today} />
                 <button className="primary" type="submit">Save {member.display_name}</button>
               </form>
               {member.id !== ctx.member.id ? (

@@ -273,11 +273,16 @@ export async function savePaycheckDetails(formData: FormData) {
 export async function deletePaycheck(formData: FormData) {
   const ctx = await requireContext();
   const supabase = await createServer();
-  const id = z.string().uuid().parse(formData.get("paycheck_id"));
-  const { data } = await supabase.from("paychecks").select("income_source_id").eq("id", id).eq("household_id", ctx.household.id).maybeSingle();
-  if (data?.income_source_id) {
-    await supabase.from("paychecks").delete().eq("income_source_id", data.income_source_id).eq("household_id", ctx.household.id);
-    await supabase.from("income_sources").delete().eq("id", data.income_source_id).eq("household_id", ctx.household.id);
+  const sourceField = String(formData.get("income_source_id") ?? "");
+  let sourceId = z.string().uuid().safeParse(sourceField).success ? sourceField : "";
+  if (!sourceId) {
+    const id = z.string().uuid().parse(formData.get("paycheck_id"));
+    const { data } = await supabase.from("paychecks").select("income_source_id").eq("id", id).eq("household_id", ctx.household.id).maybeSingle();
+    sourceId = data?.income_source_id ?? "";
+  }
+  if (sourceId) {
+    await supabase.from("paychecks").delete().eq("income_source_id", sourceId).eq("household_id", ctx.household.id);
+    await supabase.from("income_sources").delete().eq("id", sourceId).eq("household_id", ctx.household.id);
   }
   revalidatePath("/money");
   revalidatePath("/");

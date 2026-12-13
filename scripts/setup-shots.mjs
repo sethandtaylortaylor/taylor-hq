@@ -43,7 +43,8 @@ try {
     const payment = seed.page.locator(".sheet:popover-open");
     await payment.getByLabel("Amount").fill("200");
     await payment.getByLabel("Description").fill("Gas");
-    await payment.getByLabel("Category").selectOption("Gas");
+    await payment.getByRole("button", { name: "Category" }).click();
+    await seed.page.getByRole("option", { name: "Gas" }).click();
     await payment.getByRole("button", { name: "Save payment" }).click();
     await seed.page.getByText("Gas", { exact: true }).first().waitFor();
   }
@@ -63,12 +64,24 @@ try {
     await page.getByRole("heading", { name: "Money" }).waitFor();
     await page.getByTestId("balance-current").waitFor();
     await page.screenshot({ path: `${dir}/money-${scheme}.png` });
+    await page.getByTestId("forecast").scrollIntoViewIfNeeded();
+    await page.screenshot({ path: `${dir}/forecast-${scheme}.png` });
+    if (scheme === "light") {
+      await page.getByTestId("forecast").click();
+      await page.getByText("Coming up").waitFor();
+      await page.screenshot({ path: `${dir}/coming-up-light.png` });
+      await page.keyboard.press("Escape");
+    }
     await page.getByRole("button", { name: "+ Deposit" }).click();
     const deposit = page.locator(".sheet:popover-open");
     await deposit.getByLabel("Amount").fill("500");
     await deposit.getByLabel("Description").fill("Paycheck");
     await page.screenshot({ path: `${dir}/deposit-sheet-${scheme}.png` });
+    await deposit.getByRole("button", { name: "Category" }).click();
+    if (scheme === "light") await page.screenshot({ path: `${dir}/money-entry-sheet-light.png` });
     await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+    await page.locator(".sheet:popover-open").waitFor({ state: "hidden" }).catch(() => {});
     await page.locator("#register .group").first().scrollIntoViewIfNeeded();
     await page.screenshot({ path: `${dir}/register-${scheme}.png` });
     await page.goto("http://localhost:3000/today", { waitUntil: "networkidle" });

@@ -162,11 +162,124 @@ export async function unpayBill(formData: FormData) {
   refresh();
 }
 
+async function materializePaycheck(formData: FormData, status: "expected" | "missed") {
+  const ctx = await requireContext();
+  const supabase = await createServer();
+  const existing = String(formData.get("paycheck_id") ?? "");
+  const sourceId = z.string().uuid().parse(formData.get("income_source_id"));
+  const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).parse(formData.get("date") ?? formData.get("original_date"));
+  const cents = dollarsToCents(String(formData.get("amount") ?? "0")) ?? 0;
+  if (existing) {
+    const { data } = await supabase.from("paychecks").select("id").eq("id", existing).eq("household_id", ctx.household.id).maybeSingle();
+    if (data) return { ctx, supabase, id: data.id as string, cents, date, sourceId };
+  }
+  const { data: created, error } = await supabase
+    .from("paychecks")
+    .upsert({
+      household_id: ctx.household.id,
+      income_source_id: sourceId,
+      expected_date: date,
+      expected_cents: cents,
+      status,
+    }, { onConflict: "income_source_id,expected_date" })
+    .select("id")
+    .single();
+  if (error || !created) redirect("/money?error=Couldn't%20save%20that%20paycheck");
+  return { ctx, supabase, id: created.id as string, cents, date, sourceId };
+}
+
+export async function savePayOccurrence(formData: FormData) {
+  const scope = formData.get("scope") === "future" ? "future" : "one";
+  const original = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).parse(formData.get("original_date"));
+  const nextDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).parse(formData.get("date"));
+  const held = await materializePaycheck(formData, "expected");
+  const cents = dollarsToCents(String(formData.get("amount") ?? "")) ?? held.cents;
+  if (scope === "future") {
+    await held.supabase.from("income_sources").update({ amount_cents: cents, dtstart: nextDate }).eq("id", held.sourceId).eq("household_id", held.ctx.household.id);
+    if (nextDate !== original) {
+      await held.supabase.from("paychecks").delete().eq("income_source_id", held.sourceId).eq("household_id", held.ctx.household.id).eq("status", "expected");
+      await held.supabase.from("paychecks").insert({
+        household_id: held.ctx.household.id,
+        income_source_id: held.sourceId,
+        expected_date: nextDate,
+        expected_cents: cents,
+        status: "expected",
+      });
+    } else {
+      await held.supabase.from("paychecks").update({ expected_cents: cents }).eq("income_source_id", held.sourceId).eq("household_id", held.ctx.household.id).eq("status", "expected").gte("expected_date", original);
+    }
+  } else if (nextDate !== original) {
+    await held.supabase.from("paychecks").upsert({
+      household_id: held.ctx.household.id,
+      income_source_id: held.sourceId,
+      expected_date: original,
+      expected_cents: cents,
+      status: "missed",
+    }, { onConflict: "income_source_id,expected_date" });
+    await held.supabase.from("paychecks").upsert({
+      household_id: held.ctx.household.id,
+      income_source_id: held.sourceId,
+      expected_date: nextDate,
+      expected_cents: cents,
+      status: "expected",
+    }, { onConflict: "income_source_id,expected_date" });
+  } else {
+    await held.supabase.from("paychecks").update({ expected_cents: cents, expected_date: nextDate, status: "expected" }).eq("id", held.id);
+  }
+  refresh();
+}
+
+export async function skipPaycheck(formData: FormData) {
+  const held = await materializePaycheck(formData, "missed");
+  await held.supabase.from("paychecks").update({ status: "missed" }).eq("id", held.id).eq("household_id", held.ctx.household.id);
+  refresh();
+}
+
+export async function saveFuturePaycheck(formData: FormData) {
+  const ctx = await requireContext();
+  const supabase = await createServer();
+  const name = z.string().trim().min(1).max(80).parse(formData.get("name") || "Extra");
+  const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).parse(formData.get("date"));
+  const cents = dollarsToCents(String(formData.get("amount") ?? ""));
+  if (cents == null || cents <= 0) redirect("/money?error=Add%20an%20amount%20and%20a%20date");
+  const person = String(formData.get("person") ?? "");
+  const earner = ctx.members.some((member) => member.id === person) ? person : null;
+  const { data: source, error } = await supabase
+    .from("income_sources")
+    .insert({
+      household_id: ctx.household.id,
+      earner_member_id: earner,
+      name,
+      amount_cents: cents,
+      rrule: "FREQ=ONCE",
+      dtstart: date,
+      active: true,
+    })
+    .select("id")
+    .single();
+  if (error || !source) redirect("/money?error=Couldn't%20save%20that%20paycheck");
+  const { error: payError } = await supabase.from("paychecks").insert({
+    household_id: ctx.household.id,
+    income_source_id: source.id,
+    expected_date: date,
+    expected_cents: cents,
+    status: "expected",
+  });
+  if (payError) redirect("/money?error=Couldn't%20save%20that%20paycheck");
+  refresh();
+}
+
 export async function receivePaycheck(formData: FormData) {
-  const id = z.string().uuid().parse(formData.get("paycheck_id"));
   const ctx = await requireContext();
   const supabase = await createServer();
   const today = localDate(new Date(), ctx.household.time_zone);
+  let id = String(formData.get("paycheck_id") ?? "");
+  if (!id) {
+    const held = await materializePaycheck(formData, "expected");
+    id = held.id;
+  } else {
+    z.string().uuid().parse(id);
+  }
   const { data: paycheck } = await supabase
     .from("paychecks")
     .select("id, expected_cents, status, income_source_id")

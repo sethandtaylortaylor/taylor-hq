@@ -3,6 +3,7 @@ import { completeChore, deleteEvent, saveEvent } from "@/app/actions";
 import { deleteChore, saveChoreDetails } from "@/app/setup/actions";
 import { rotationAssignee } from "@/lib/schedule";
 import { Empty } from "@/components/bits";
+import { ChoiceField, DateField } from "@/components/fields";
 import { ClientTime } from "@/components/client-time";
 import { SwipeRow } from "@/components/swipe-row";
 import { loadDomain } from "@/lib/domain";
@@ -84,26 +85,16 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
                 <input type="hidden" name="event_id" value={item.eventId} />
                 <input type="hidden" name="original_start" value={item.originalStart ?? ""} />
                 <label className="field"><span>Title</span><input name="title" defaultValue={item.title} aria-label={`Edit ${item.title}`} required /></label>
-                <label className="field"><span>Date</span><input name="date" type="date" required defaultValue={date} aria-label={`${item.title} date`} /></label>
+                <DateField name="date" label={`${item.title} date`} defaultValue={date} today={domain.today} required />
                 <label className="field"><span>Time</span><input name="time" type="time" defaultValue="17:30" aria-label={`${item.title} time`} /></label>
                 <label className="field"><span>Notes</span><textarea name="notes" defaultValue={item.notes ?? ""} aria-label={`${item.title} notes`} /></label>
-                <label className="field"><span>Apply to</span>
-                  <select name="scope" aria-label={`${item.title} scope`} defaultValue="series">
-                    <option value="one">This one</option>
-                    <option value="series">All future</option>
-                  </select>
-                </label>
+                <ChoiceField name="scope" label={`${item.title} scope`} defaultValue="series" options={[{ value: "one", label: "This one" }, { value: "series", label: "All future" }]} />
                 <button className="primary" type="submit">Save {item.title}</button>
               </form>
               <form action={deleteEvent}>
                 <input type="hidden" name="event_id" value={item.eventId} />
                 <input type="hidden" name="original_start" value={item.originalStart ?? ""} />
-                <label className="field"><span>Delete</span>
-                  <select name="scope" aria-label={`Delete ${item.title} scope`} defaultValue="one">
-                    <option value="one">This one</option>
-                    <option value="series">All future</option>
-                  </select>
-                </label>
+                <ChoiceField name="scope" label={`Delete ${item.title} scope`} defaultValue="one" options={[{ value: "one", label: "This one" }, { value: "series", label: "All future" }]} />
                 <button className="chip rose" type="submit">Delete {item.title}</button>
               </form>
               </div>
@@ -130,7 +121,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
                       <form action={saveChoreDetails}>
                         <input type="hidden" name="task_id" value={task.id} />
                         <label className="field"><span>Title</span><input name="title" defaultValue={task.title} aria-label={`Chore ${task.title}`} required /></label>
-                        <label className="field"><span>Next due</span><input name="due" type="date" defaultValue={task.due_date ?? date} aria-label={`${task.title} due`} required /></label>
+                        <DateField name="due" label={`${task.title} due`} defaultValue={task.due_date ?? date} today={domain.today} required />
                         <label className="field"><span>Notes</span><textarea name="notes" defaultValue={task.notes ?? ""} aria-label={`${task.title} notes`} /></label>
                         <button className="primary" type="submit">Save {task.title}</button>
                       </form>
@@ -183,21 +174,12 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
         <p className="eyebrow">New event</p>
         <form action={saveEvent}>
           <label className="field"><span>Title</span><input name="title" required aria-label="Event title" /></label>
-          <label className="field"><span>Date</span><input name="date" type="date" required defaultValue={date} aria-label="Event date" /></label>
+          <DateField name="date" label="Event date" defaultValue={date} today={domain.today} required />
           <label className="field"><span>Time</span><input name="time" type="time" defaultValue="17:30" aria-label="Event time" /></label>
           <label className="row"><input type="checkbox" name="all_day" /> All day</label>
           <label className="field"><span>Place</span><input name="location" aria-label="Location" /></label>
           <label className="field"><span>Notes</span><textarea name="notes" aria-label="Notes" /></label>
-          <label className="field"><span>Repeat</span>
-            <select name="repeat" aria-label="Repeat">
-              <option value="none">Does not repeat</option>
-              <option value="daily">Daily</option>
-              <option value="weekly">Weekly</option>
-              <option value="biweekly">Every 2 weeks</option>
-              <option value="monthly">Monthly</option>
-              <option value="yearly">Yearly</option>
-            </select>
-          </label>
+          <ChoiceField name="repeat" label="Repeat" defaultValue="none" options={[{ value: "none", label: "Does not repeat" }, { value: "daily", label: "Daily" }, { value: "weekly", label: "Weekly" }, { value: "biweekly", label: "Every 2 weeks" }, { value: "monthly", label: "Monthly" }, { value: "yearly", label: "Yearly" }]} />
           <div className="chip-row">
             {ctx.members.map((member) => (
               <label key={member.id} className="chip"><input type="checkbox" name="member" value={member.id} /> {member.display_name}</label>

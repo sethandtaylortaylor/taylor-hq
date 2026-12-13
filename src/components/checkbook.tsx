@@ -2,7 +2,9 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { deleteEntry, saveEntry, toggleCleared, unpayBill } from "@/app/money/actions";
+import { ChoiceField, DateField, MoneyField } from "@/components/fields";
 import { SwipeRow } from "@/components/swipe-row";
+import { monthMovement } from "@/lib/forecast";
 import { formatCents, friendlyDate } from "@/lib/format";
 
 const PRESETS = ["Groceries", "Gas", "Rent", "Utilities", "Dining", "Kids", "Giving", "Other"];
@@ -90,11 +92,11 @@ export function Checkbook({
         <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Payee or category" aria-label="Search the register" />
       </label>
       {months.length === 0 ? <p className="meta">No entries yet. A deposit or a payment will show up here.</p> : months.map(([month, rows]) => {
-        const subtotal = rows.reduce((total, entry) => total + entry.amountCents, 0);
+        const movement = monthMovement(rows.map((entry) => entry.amountCents));
         const label = new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${month}-01T12:00:00Z`));
         return (
           <section key={month}>
-            <p className="group-label"><span>{label}</span><span className="nums">{formatCents(subtotal)}</span></p>
+            <p className="group-label month-head" data-testid="month-totals"><span>{label}</span><span className="nums">In {formatCents(movement.inCents)} · Out {formatCents(movement.outCents)}</span></p>
             <div className="group">
               {rows.map((entry) => (
                 <SwipeRow
@@ -151,36 +153,28 @@ export function Checkbook({
             <form action={saveEntry} key={`${draft.id}:${draft.direction}:${draft.payee}`}>
               <input type="hidden" name="id" value={draft.id} />
               <input type="hidden" name="direction" value={draft.direction} />
-              <label className="field">
-                <span>Amount</span>
-                <input className="amount" name="amount" inputMode="decimal" required defaultValue={draft.amount} aria-label="Amount" placeholder="0.00" />
-              </label>
+              <MoneyField name="amount" label="Amount" defaultValue={draft.amount} required big />
               <label className="field">
                 <span>{draft.direction === "deposit" ? "Description" : "Payee"}</span>
                 <input name="payee" required defaultValue={draft.payee} aria-label="Description" />
               </label>
-              <label className="field">
-                <span>Date</span>
-                <input name="date" type="date" required defaultValue={draft.date} aria-label="Entry date" />
-              </label>
-              <label className="field">
-                <span>Category</span>
-                <select name="category" defaultValue={draft.category} aria-label="Category" onChange={(event) => setDraft({ ...draft, category: event.target.value })}>
-                  <option value="">None</option>
-                  {PRESETS.map((name) => <option key={name} value={name}>{name}</option>)}
-                  <option value="custom">Custom</option>
-                </select>
-              </label>
+              <DateField name="date" label="Entry date" defaultValue={draft.date} today={today} required />
+              <ChoiceField
+                name="category"
+                label="Category"
+                defaultValue={draft.category}
+                onValue={(value) => setDraft({ ...draft, category: value })}
+                options={[{ value: "", label: "None" }, ...PRESETS.map((name) => ({ value: name, label: name })), { value: "custom", label: "Custom" }]}
+              />
               {draft.category === "custom" ? (
                 <label className="field"><span>Custom category</span><input name="custom_category" defaultValue={draft.custom} aria-label="Custom category" /></label>
               ) : null}
-              <label className="field">
-                <span>Person</span>
-                <select name="person" defaultValue={draft.memberId} aria-label="Person">
-                  <option value="">Anyone</option>
-                  {members.map((member) => <option key={member.id} value={member.id}>{member.display_name}</option>)}
-                </select>
-              </label>
+              <ChoiceField
+                name="person"
+                label="Person"
+                defaultValue={draft.memberId}
+                options={[{ value: "", label: "Anyone" }, ...members.map((member) => ({ value: member.id, label: member.display_name }))]}
+              />
               <label className="field"><span>Note</span><textarea name="note" defaultValue={draft.note} aria-label="Note" /></label>
               {draft.link ? <p className="meta">This {draft.link.toLowerCase()} entry can change here. The original amount stays as it was.</p> : null}
               <button className="primary" type="submit">{draft.id ? "Save entry" : draft.direction === "deposit" ? "Save deposit" : "Save payment"}</button>

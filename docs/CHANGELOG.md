@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-13 — Checkbook cleanup and forecast
+
+Pickers are tappable rows, chips, or a two-choice segment instead of a browser dropdown. Amounts show a dollar sign and format to cents. Month headers say what came in and what went out. The forecast under the balance lists what you should have today, the low point before payday, payday itself, and the end of the month. Tap it for the coming weeks. Upcoming paychecks cover about eight weeks. Skip one, change one, or add a one-off. No new database migration.
+
 ## 2026-12-13 — Setup
 
 A new household can walk through family, two paychecks, recurring bills, the weekly rhythm, a rotating chore, and a grocery list. Profile links back to it. Quick Add shows a live preview and can repeat. Tap a bill, paycheck, event, chore, or person to edit it. The plus button sits in the tab bar, and bill checks are a 24px circle inside a 44px tap.

@@ -166,6 +166,24 @@ test("dates are friendly and edit controls stay tucked away", async ({ page }) =
   await expect(page.getByText("Change this event only")).toHaveCount(0);
   await page.goto("/money");
   await expect(page.getByRole("button", { name: /^Paid$/ })).toHaveCount(0);
+  const header = page.getByTestId("month-totals").first();
+  await expect(header).toContainText("In ");
+  await expect(header).toContainText("Out ");
+  const clear = await page.evaluate(() => {
+    const dock = document.querySelector(".dock");
+    const left = document.querySelector("[data-testid='left-to-spend']")?.closest("article");
+    const register = document.querySelector("#register .group-row:last-child");
+    if (!dock || !left || !register) return null;
+    const dockTop = () => dock.getBoundingClientRect().top;
+    left.scrollIntoView({ block: "end" });
+    const leftClear = left.getBoundingClientRect().bottom <= dockTop() + 1;
+    register.scrollIntoView({ block: "end" });
+    const registerClear = register.getBoundingClientRect().bottom <= dockTop() + 1;
+    return { leftClear, registerClear };
+  });
+  expect(clear).not.toBeNull();
+  expect(clear!.leftClear).toBe(true);
+  expect(clear!.registerClear).toBe(true);
   const overlap = await page.evaluate(() => {
     window.scrollTo(0, document.documentElement.scrollHeight);
     const rows = [...document.querySelectorAll(".group-row")];

@@ -1,11 +1,15 @@
 import { saveMember } from "@/app/actions";
 import { Avatar } from "@/components/bits";
+import { ChoiceField, DateField } from "@/components/fields";
 import { requireContext } from "@/lib/session";
+import { localDate } from "@/lib/time";
 
 const colors = ["seth", "taylor", "zayn", "judah", "maizy", "mclaren"] as const;
 
 export default async function ProfilesPage() {
   const ctx = await requireContext();
+  const today = localDate(new Date(), ctx.household.time_zone);
+  const colorOptions = colors.map((color) => ({ value: color, label: color.charAt(0).toUpperCase() + color.slice(1) }));
   return (
     <>
       <h1>Profiles</h1>
@@ -21,12 +25,8 @@ export default async function ProfilesPage() {
           <form action={saveMember}>
             <input type="hidden" name="id" value={member.id} />
             <label className="field"><span>Name</span><input name="name" defaultValue={member.display_name} aria-label={`${member.display_name} name`} /></label>
-            <label className="field"><span>Color</span>
-              <select name="color" defaultValue={colors.includes(member.color_key as (typeof colors)[number]) ? member.color_key : "seth"} aria-label={`${member.display_name} color`}>
-                {colors.map((color) => <option key={color} value={color}>{color}</option>)}
-              </select>
-            </label>
-            <label className="field"><span>Birthday</span><input name="birthdate" type="date" defaultValue={member.birthdate ?? ""} aria-label={`${member.display_name} birthday`} /></label>
+            <ChoiceField name="color" label={`${member.display_name} color`} defaultValue={colors.includes(member.color_key as (typeof colors)[number]) ? member.color_key : "seth"} options={colorOptions} />
+            <DateField name="birthdate" label={`${member.display_name} birthday`} defaultValue={member.birthdate ?? ""} today={today} />
             <label className="field"><span>Notes</span><textarea name="notes" defaultValue={member.notes ?? ""} aria-label={`${member.display_name} notes`} /></label>
             <button className="primary" type="submit">Save {member.display_name}</button>
           </form>
