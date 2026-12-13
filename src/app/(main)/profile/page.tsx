@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { createInvite, saveAppearance, saveNotifications, signOut } from "@/app/actions";
 import { requireContext } from "@/lib/session";
+import { ChangePassword } from "@/components/change-password";
 import { PasskeyButton } from "@/components/passkey";
 
 export default async function ProfilePage({ searchParams }: { searchParams: Promise<{ invite?: string; error?: string }> }) {
@@ -42,7 +43,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
           <button className="primary" type="submit">Invite</button>
         </form>
         {query.invite ? <p data-testid="invite-link">Invite link: /invite/{query.invite}</p> : null}
-        {inviteLink ? <p className="meta">Open that path on this site. It works once, for that email, within 7 days.</p> : null}
+        {inviteLink ? <p className="meta">Create that account in Supabase first. They sign in, open this link, and join. It works once, within 7 days.</p> : null}
       </section>
       <section className="card">
         <p className="eyebrow">Add to Home Screen</p>
@@ -50,6 +51,10 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
           <summary className="tap">Show the install steps</summary>
           <p>In Safari, tap Share, then Add to Home Screen. Taylor HQ opens full screen with its own icon.</p>
         </details>
+      </section>
+      <section className="card">
+        <p className="eyebrow">Password</p>
+        <ChangePassword />
       </section>
       <p><a className="primary tap" href="/api/export" data-testid="export">Download our data</a></p>
       <p><Link href="/family/profiles">Members</Link></p>

@@ -3,13 +3,12 @@
 import { createHash, randomBytes } from "crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { nextAfterCompletion, nextFixedDue } from "@/lib/recurrence";
 import { hideCard, moveCard, type CardId } from "@/lib/ranking";
 import { parseQuickAdd, type QuickKind } from "@/lib/parser";
 import { logEvent } from "@/lib/logger";
-import { originFromHeaders, requireContext } from "@/lib/session";
+import { requireContext } from "@/lib/session";
 import { createClient as createServer } from "@/lib/supabase/server";
 import { localDate } from "@/lib/time";
 
@@ -80,14 +79,6 @@ export async function createInvite(formData: FormData) {
     invited_by: ctx.member.id,
   });
   if (error) redirect("/profile?error=Couldn't%20create%20the%20invite");
-  const origin = await originFromHeaders();
-  const anon = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
-  await anon.auth.signInWithOtp({
-    email,
-    options: { emailRedirectTo: `${origin}/auth/callback?next=${encodeURIComponent(`/invite/${token}`)}`, shouldCreateUser: true },
-  });
   await supabase.schema("app").rpc("log_activity", {
     p_household: ctx.household.id,
     p_verb: "created",

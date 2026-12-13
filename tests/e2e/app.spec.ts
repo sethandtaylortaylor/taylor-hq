@@ -48,7 +48,7 @@ test("list syncs between two signed-in sessions", async ({ browser }) => {
   const taylor = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const sethPage = await seth.newPage();
   const taylorPage = await taylor.newPage();
-  const { signIn } = await import("./mail");
+  const { signIn } = await import("./account");
   await signIn(taylorPage, "taylor@example.test");
   await sethPage.goto("/family");
   await sethPage.getByRole("link", { name: /Walmart/ }).click();

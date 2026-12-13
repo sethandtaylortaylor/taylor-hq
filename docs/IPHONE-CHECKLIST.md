@@ -11,10 +11,16 @@ The automated run covered a desktop browser at iPhone sizes (390×844 and 430×9
 
 ## Passkey / Face ID (acceptance test 3)
 
-1. Sign in once with the email link.
+1. Sign in once with your email and password.
 2. Profile → Add a passkey. Approve with Face ID.
 3. Sign out.
 4. Sign in with a passkey. Face ID should open the same household.
+
+## Stay signed in (Home Screen)
+
+1. Sign in with email and password, then open the app from the Home Screen.
+2. Swipe it away in the app switcher.
+3. Open it again from the icon. You should land on Home, not the sign-in screen.
 
 The cloud browser registered a passkey with a virtual authenticator on `localhost`. Face ID itself was not available there.
 

@@ -13,12 +13,14 @@ Synthetic data only until Seth and Taylor enter real data themselves.
 5. **Authentication → URL configuration**
    - Site URL: the Vercel production URL, `https://<project>.vercel.app`
    - Redirect URLs: `https://<project>.vercel.app/**` and `http://localhost:3000/**`
-6. **Authentication → Providers → Email**: leave magic links on. Confirm email can stay on for production. Built-in email only sends to organization members and is limited to a few messages an hour. Passkeys after the first sign-in avoid most of that.
-7. **Authentication → Passkeys**: enable them.
+6. **Authentication → Providers → Email**: leave the email provider on. Password sign-in uses it. Turn **Allow new users to sign up** off. There is no sign-up screen in the app. Do not rely on magic links. The built-in mailbox only sends about two emails an hour, which is why sign-in is a password instead.
+7. **Add the two adult accounts** (Authentication → Users → Add user). Enter the email and a password of at least 10 characters, and check **Auto Confirm User**. Do this for Seth, then for Taylor, before either of them opens the app. Kids do not get accounts.
+8. Leave **Secure password change** off. Profile → Password sets a new password for the person who is already signed in, and it does not ask for the old one.
+9. **Authentication → Passkeys**: enable them.
    - Relying party display name: `Taylor HQ`
    - Relying party ID: the bare host of the production URL, for example `<project>.vercel.app` (no scheme, no port). Changing this later invalidates existing passkeys.
    - Origins: `https://<project>.vercel.app`
-8. Local development uses relying party `localhost` and origin `http://localhost:3000`. `127.0.0.1` is not a valid passkey domain.
+10. Local development uses relying party `localhost` and origin `http://localhost:3000`. `127.0.0.1` is not a valid passkey domain. The local seed accounts (`seth@example.test`, `taylor@example.test`, `casey@example.test`) use the password `local-test-pass`. That password is not for production.
 
 ## 2. Vercel (Hobby)
 
@@ -58,7 +60,7 @@ Restore check (already run once in CI against synthetic data): `DATABASE_URL=...
 
 ## 4. After the first deploy
 
-1. Open the production URL, sign in with a magic link, create the household, add the children (they have no login), and invite the second adult. The invite link works once, expires in 7 days, and only for that email.
+1. Open the production URL and sign in with the email and password you added in Supabase. Create the household and add the children (they have no login). Invite the second adult from Profile: their account must already exist, they sign in, and they open the invite link. It works once, expires in 7 days, and only for that email.
 2. On an iPhone, run `docs/IPHONE-CHECKLIST.md` (Home Screen install, Face ID passkey, and a real web push).
 3. Confirm test 7's redeploy check: create a row, redeploy on Vercel, and confirm the row is still there.
 4. Do not merge this PR until that review is done. Do not enter real family data during review.

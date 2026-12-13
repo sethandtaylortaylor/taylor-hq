@@ -1,4 +1,5 @@
 -- Synthetic demo data only. Emails are @example.test. Amounts are made up.
+-- Local sign-in password for these three accounts is local-test-pass. Not for production.
 set time zone 'America/Chicago';
 -- Household A is the Taylor family. Household B exists so isolation tests have something to miss.
 
@@ -10,9 +11,9 @@ insert into auth.users (
   confirmation_token, recovery_token, email_change_token_new, email_change
 )
 values
-  ('00000000-0000-0000-0000-000000000000', '11111111-1111-4111-8111-111111111111', 'authenticated', 'authenticated', 'seth@example.test', crypt(gen_random_uuid()::text, gen_salt('bf')), now(), '{"provider":"email","providers":["email"]}', '{"display_name":"Seth"}', now(), now(), '', '', '', ''),
-  ('00000000-0000-0000-0000-000000000000', '22222222-2222-4222-8222-222222222222', 'authenticated', 'authenticated', 'taylor@example.test', crypt(gen_random_uuid()::text, gen_salt('bf')), now(), '{"provider":"email","providers":["email"]}', '{"display_name":"Taylor"}', now(), now(), '', '', '', ''),
-  ('00000000-0000-0000-0000-000000000000', '33333333-3333-4333-8333-333333333333', 'authenticated', 'authenticated', 'casey@example.test', crypt(gen_random_uuid()::text, gen_salt('bf')), now(), '{"provider":"email","providers":["email"]}', '{"display_name":"Casey"}', now(), now(), '', '', '', '');
+  ('00000000-0000-0000-0000-000000000000', '11111111-1111-4111-8111-111111111111', 'authenticated', 'authenticated', 'seth@example.test', crypt('local-test-pass', gen_salt('bf')), now(), '{"provider":"email","providers":["email"]}', '{"display_name":"Seth"}', now(), now(), '', '', '', ''),
+  ('00000000-0000-0000-0000-000000000000', '22222222-2222-4222-8222-222222222222', 'authenticated', 'authenticated', 'taylor@example.test', crypt('local-test-pass', gen_salt('bf')), now(), '{"provider":"email","providers":["email"]}', '{"display_name":"Taylor"}', now(), now(), '', '', '', ''),
+  ('00000000-0000-0000-0000-000000000000', '33333333-3333-4333-8333-333333333333', 'authenticated', 'authenticated', 'casey@example.test', crypt('local-test-pass', gen_salt('bf')), now(), '{"provider":"email","providers":["email"]}', '{"display_name":"Casey"}', now(), now(), '', '', '', '');
 
 insert into auth.identities (provider_id, user_id, identity_data, provider, last_sign_in_at, created_at, updated_at)
 values

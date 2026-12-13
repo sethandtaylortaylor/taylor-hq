@@ -234,6 +234,7 @@ textarea { min-height: 88px; resize: vertical; }
   font-weight: 600;
 }
 .primary { background: var(--accent); color: var(--on-accent); }
+button:disabled { opacity: 0.55; }
 .ghost { background: var(--sunk); color: var(--ink); }
 .chip-row { display: flex; flex-wrap: wrap; gap: 8px; }
 .chip {
@@ -256,6 +257,7 @@ textarea { min-height: 88px; resize: vertical; }
   margin-bottom: 12px;
 }
 .banner.error { background: var(--rose-soft); color: var(--rose); }
+.banner.ok { background: var(--success-soft); color: var(--success); }
 .empty { text-align: center; padding: 28px 12px; }
 .empty p { margin: 8px 0 16px; color: var(--ink-2); }
 .empty-glyph { width: 64px; height: 64px; }

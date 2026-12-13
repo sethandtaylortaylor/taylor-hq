@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-13 — Password sign-in
+
+The free Supabase mailbox sends about two emails an hour, so magic-link sign-in was unusable. Seth chose email and password.
+
+- Sign-in is email, password, and the existing passkey button. There is no sign-up screen. Accounts are added in the Supabase dashboard with auto-confirm.
+- Profile has Change password (at least 10 characters). A wrong password shows one message, and the button pauses after five failures.
+- Magic links and custom SMTP are optional later work. Old `/auth/callback` links still fail closed instead of crashing.
+
 ## 2026-12-13 — Phase 2: functional MVP (local stack, PR open)
 
 Seth approved the build the same day, with the two brief defaults: weekly backups are encrypted GitHub Actions artifacts kept 90 days, and sign-in during the build uses test-only `@example.test` addresses.

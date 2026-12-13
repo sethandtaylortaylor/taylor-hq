@@ -18,7 +18,7 @@ export default async function InvitePage({ params, searchParams }: { params: Pro
         </form>
       ) : (
         <>
-          <p className="muted">Sign in with the invited email, then this page will let you join.</p>
+          <p className="muted">Sign in with the invited email and password, then this page will let you join.</p>
           <SignInForm next={`/invite/${token}`} />
         </>
       )}

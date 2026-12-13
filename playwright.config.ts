@@ -18,12 +18,12 @@ export default defineConfig({
     {
       name: "app",
       dependencies: ["setup"],
-      testIgnore: /fresh\.spec\.ts/,
+      testIgnore: /fresh\.spec\.ts|auth\.spec\.ts/,
       use: { ...devices["Desktop Chrome"], viewport: { width: 390, height: 844 }, storageState: "tests/e2e/.auth/seth.json" },
     },
     {
       name: "fresh",
-      testMatch: /fresh\.spec\.ts/,
+      testMatch: /fresh\.spec\.ts|auth\.spec\.ts/,
       use: { ...devices["Desktop Chrome"], viewport: { width: 390, height: 844 } },
     },
   ],

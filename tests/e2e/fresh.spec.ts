@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { signIn } from "./mail";
+import { signIn } from "./account";
 
 test("a new adult creates a household and children cannot sign in", async ({ page }) => {
   const email = `parent.${Date.now()}@example.test`;
@@ -58,7 +58,7 @@ test("an invite works once", async ({ browser }) => {
   const guest = await browser.newContext();
   const guestPage = await guest.newPage();
   await guestPage.goto(`/invite/${token}`);
-  const { signIn } = await import("./mail");
+  const { signIn } = await import("./account");
   await signIn(guestPage, email);
   if (!guestPage.url().includes("/invite/")) await guestPage.goto(`/invite/${token}`);
   await guestPage.getByLabel("Your name").fill("Riley");

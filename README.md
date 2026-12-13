@@ -1,6 +1,6 @@
 # Taylor HQ
 
-A shared family home screen for two adults and the kids. It installs on an iPhone from Safari. This repository is the functional MVP: magic-link and passkey sign-in, Home, Today, Money, Family, lists that sync, and an encrypted backup workflow.
+A shared family home screen for two adults and the kids. It installs on an iPhone from Safari. This repository is the functional MVP: email-and-password and passkey sign-in, Home, Today, Money, Family, lists that sync, and an encrypted backup workflow.
 
 Expected cost is **$0/month** on free tiers. No AI APIs, no bank sync, no paid services.
 
@@ -18,7 +18,7 @@ npm run icons
 npm run dev
 ```
 
-Open `http://localhost:3000` (passkeys need `localhost`, not `127.0.0.1`). Mailpit captures magic links at `http://127.0.0.1:54324`.
+Open `http://localhost:3000` (passkeys need `localhost`, not `127.0.0.1`). After `supabase db reset`, the seed accounts `seth@example.test`, `taylor@example.test`, and `casey@example.test` sign in with `local-test-pass`. That password is local only.
 
 ```bash
 npm run lint

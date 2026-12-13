@@ -1,7 +1,7 @@
 import { execSync } from "child_process";
 import { test as setup } from "@playwright/test";
 import { mkdirSync } from "fs";
-import { signIn } from "./mail";
+import { signIn } from "./account";
 
 setup("sign in as Seth", async ({ page }) => {
   execSync(

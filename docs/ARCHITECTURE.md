@@ -11,7 +11,7 @@
 
 Realtime uses one channel per household. Postgres changes are filtered by RLS, so a private row never reaches the other phone. Writes that fail roll back and show a message.
 
-Sign-in is an email magic link, then an optional passkey. Sessions are Supabase cookies via `@supabase/ssr`. The service-role key is server-only.
+Sign-in is email and password, then an optional passkey. There is no public sign-up. Sessions are Supabase cookies via `@supabase/ssr`, kept for up to 400 days, so the Home Screen app stays signed in. The service-role key is server-only.
 
 The installed PWA covers the Home Screen icon, full screen, and web push on iOS 16.4+ once the app is installed. Widgets, Siri, and on-device Apple Calendar are native-only and are not in this version.
 
