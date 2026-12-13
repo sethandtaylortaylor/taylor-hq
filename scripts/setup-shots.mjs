@@ -84,6 +84,10 @@ try {
     await page.locator(".sheet:popover-open").waitFor({ state: "hidden" }).catch(() => {});
     await page.locator("#register .group").first().scrollIntoViewIfNeeded();
     await page.screenshot({ path: `${dir}/register-${scheme}.png` });
+    if (scheme === "light") {
+      await page.locator("#paychecks").evaluate((el) => el.scrollIntoView({ block: "start" }));
+      await page.screenshot({ path: `${dir}/paychecks-light.png` });
+    }
     await page.goto("http://localhost:3000/today", { waitUntil: "networkidle" });
     await page.getByRole("button", { name: "Add an event" }).click();
     await page.screenshot({ path: `${dir}/event-sheet-${scheme}.png` });
