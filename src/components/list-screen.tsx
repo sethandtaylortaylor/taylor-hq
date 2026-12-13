@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createBrowser } from "@/lib/supabase/browser";
 
 type Item = {
@@ -38,8 +38,21 @@ export function ListScreen({
   const [toast, setToast] = useState<string | null>(null);
   const [name, setName] = useState("");
   const names = useMemo(() => new Map(people.map((person) => [person.id, person.display_name])), [people]);
+  const channelRef = useRef<ReturnType<ReturnType<typeof createBrowser>["channel"]> | null>(null);
 
   useEffect(() => {
+    function mergeItem(row: Item & { list_id?: string }) {
+      if (!row?.id) return;
+      if (row.list_id && row.list_id !== listId) return;
+      setItems((current) => {
+        const index = current.findIndex((item) => item.id === row.id);
+        if (index === -1) return [...current, row];
+        const next = current.slice();
+        next[index] = { ...current[index], ...row };
+        return next;
+      });
+    }
+
     const supabase = createBrowser();
     let channel: ReturnType<typeof supabase.channel> | null = null;
     let cancelled = false;
@@ -52,23 +65,20 @@ export function ListScreen({
       channel = supabase
         .channel(`household:${householdId}`)
         .on("postgres_changes", { event: "*", schema: "public", table: "list_items", filter: `household_id=eq.${householdId}` }, (payload) => {
-          const row = payload.new as Item & { list_id?: string };
           if (payload.eventType === "DELETE") return;
-          if (row.list_id && row.list_id !== listId) return;
-          setItems((current) => {
-            const index = current.findIndex((item) => item.id === row.id);
-            if (index === -1) return [...current, row];
-            const next = current.slice();
-            next[index] = { ...current[index], ...row };
-            return next;
-          });
+          mergeItem(payload.new as Item & { list_id?: string });
+        })
+        .on("broadcast", { event: "list_item" }, ({ payload }) => {
+          mergeItem(payload as Item & { list_id?: string });
         })
         .subscribe((status) => {
           document.documentElement.dataset.listSync = status.toLowerCase();
         });
+      channelRef.current = channel;
     })();
     return () => {
       cancelled = true;
+      channelRef.current = null;
       if (channel) void supabase.removeChannel(channel);
     };
   }, [householdId, listId]);
@@ -90,6 +100,7 @@ export function ListScreen({
       return;
     }
     setItems((current) => current.map((item) => (item.id === optimistic.id ? data : item)));
+    void channelRef.current?.send({ type: "broadcast", event: "list_item", payload: { ...data, list_id: listId } });
     setName("");
   }
 
@@ -104,6 +115,8 @@ export function ListScreen({
       setToast("Couldn't save that. Nothing was changed.");
       return;
     }
+    const saved = { ...item, checked_at: checked ? new Date().toISOString() : null, checked_by: checked ? me : null, list_id: listId };
+    void channelRef.current?.send({ type: "broadcast", event: "list_item", payload: saved });
     if (checked) {
       await supabase.from("item_catalog").upsert(
         { household_id: householdId, name_key: item.name.toLowerCase(), display_name: item.name, aisle: item.aisle, purchase_count: 1, last_purchased_at: new Date().toISOString() },
