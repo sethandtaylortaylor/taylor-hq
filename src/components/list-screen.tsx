@@ -135,8 +135,11 @@ export function ListScreen({
       {toast ? <p className="banner error" role="status" data-testid="toast">{toast}</p> : null}
       <p><a className="chip" href={shop ? "?" : "?shop=1"}>{shop ? "Done shopping" : "Shopping mode"}</a></p>
       {open.length === 0 ? <p data-testid="empty">Nothing on the list. Add what you need and it shows up right away.</p> : (
-        <div className="group">
-          {open.map((item) => (
+        [...new Map(open.map((item) => [item.aisle || "Anything", [] as typeof open])).keys()].map((aisle) => (
+        <div key={aisle}>
+          <p className="group-label">{aisle}</p>
+          <div className="group">
+          {open.filter((item) => (item.aisle || "Anything") === aisle).map((item) => (
             <div key={item.id} className="group-row" data-testid="list-item">
               <button className="check" type="button" aria-label={`Check ${item.name}`} onClick={() => void toggle(item)} />
               <div>
@@ -145,7 +148,9 @@ export function ListScreen({
               </div>
             </div>
           ))}
+          </div>
         </div>
+        ))
       )}
       {done.length ? (
         <div className="group">

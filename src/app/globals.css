@@ -30,6 +30,20 @@
   --mclaren-fill: #fad9c6; --mclaren-ink: #7a3f1e; --mclaren-dot: #e08a5b;
   --gutter: max(20px, env(safe-area-inset-left, 0px));
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --space-1: 8px;
+  --space-2: 16px;
+  --space-3: 24px;
+  --space-4: 32px;
+  --space-5: 40px;
+  --radius-card: 16px;
+  --radius-inset: 12px;
+  --title: 34px;
+  --title-2: 22px;
+  --headline: 17px;
+  --body: 17px;
+  --subhead: 15px;
+  --footnote: 13px;
+  --caption: 12px;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -257,7 +271,13 @@ p { font-size: 17px; line-height: 22px; }
   background: var(--hairline);
   margin: 4px auto 12px;
 }
-.sheet:popover-open { position: fixed; inset: auto 0 0 0; margin-inline: auto; }
+.sheet:popover-open { position: fixed; inset: auto 0 0 0; margin-inline: auto; animation: sheet-up 0.38s var(--ease); }
+@keyframes sheet-up { from { transform: translateY(28px); } }
+button:active { transform: scale(0.98); }
+.subtitle { margin: -8px 0 16px; color: var(--ink-2); font-size: var(--subhead); line-height: 20px; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
 .field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 16px; }
 .field span { font-size: 13px; line-height: 18px; font-weight: 600; color: var(--ink-2); }
 input, textarea, select {

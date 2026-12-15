@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireContext } from "@/lib/session";
 import { createClient as createServer } from "@/lib/supabase/server";
-import { expandPayDates, nextWeekday, scheduleRrule, type PaySchedule } from "@/lib/schedule";
+import { billRrule, expandPayDates, nextWeekday, scheduleRrule, type PaySchedule } from "@/lib/schedule";
 import { localDate } from "@/lib/time";
 
 const COLORS = ["seth", "taylor", "zayn", "judah", "maizy", "mclaren"] as const;
@@ -121,7 +121,7 @@ export async function saveSetupBills(formData: FormData) {
     const due = dues[index] ?? "";
     if (!name || !/^\d{4}-\d{2}-\d{2}$/.test(due)) continue;
     const amount = Math.round(Number(amounts[index] || "0") * 100);
-    const repeat = repeats[index] === "weekly" ? "FREQ=WEEKLY" : repeats[index] === "yearly" ? "FREQ=YEARLY" : "FREQ=MONTHLY";
+    const repeat = billRrule(repeats[index] || "monthly");
     const { data: bill, error } = await supabase
       .from("bills")
       .insert({
@@ -232,7 +232,16 @@ export async function saveSetupList(formData: FormData) {
     visibility: "household",
     owner_member_id: ctx.member.id,
   });
+  await supabase.from("households").update({ setup_completed_at: new Date().toISOString() }).eq("id", ctx.household.id);
   revalidatePath("/family");
+  redirect("/");
+}
+
+export async function skipSetup() {
+  const ctx = await requireContext();
+  const supabase = await createServer();
+  await supabase.from("households").update({ setup_completed_at: new Date().toISOString() }).eq("id", ctx.household.id);
+  revalidatePath("/");
   redirect("/");
 }
 

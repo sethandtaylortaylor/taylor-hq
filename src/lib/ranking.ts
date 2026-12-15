@@ -14,6 +14,24 @@ export type CardId = (typeof CARD_IDS)[number];
 
 export type CardPref = { id: CardId; hidden: boolean };
 
+/** Old saved orders were a bare array and hid cards from the previous Home. Version 2 starts clean. */
+export const HOME_CARDS_VERSION = 2;
+
+export function parseHomeCards(raw: unknown): CardPref[] {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return [];
+  const record = raw as { v?: unknown; cards?: unknown };
+  if (record.v !== HOME_CARDS_VERSION || !Array.isArray(record.cards)) return [];
+  return record.cards.filter((card): card is CardPref => {
+    if (!card || typeof card !== "object") return false;
+    const id = (card as CardPref).id;
+    return CARD_IDS.includes(id) && typeof (card as CardPref).hidden === "boolean";
+  });
+}
+
+export function packHomeCards(cards: CardPref[]) {
+  return { v: HOME_CARDS_VERSION, cards };
+}
+
 export type RankInput = {
   hoursUntilNextEvent: number | null;
   overdueCount: number;

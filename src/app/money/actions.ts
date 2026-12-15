@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { dollarsToCents, ensureChecking } from "@/lib/checking";
+import { billRrule } from "@/lib/schedule";
 import { logEvent } from "@/lib/logger";
 import { requireContext } from "@/lib/session";
 import { createClient as createServer } from "@/lib/supabase/server";
@@ -266,6 +267,71 @@ export async function saveFuturePaycheck(formData: FormData) {
     status: "expected",
   });
   if (payError) redirect("/money?error=Couldn't%20save%20that%20paycheck");
+  refresh();
+}
+
+export async function addBill(formData: FormData) {
+  const ctx = await requireContext();
+  const supabase = await createServer();
+  const name = z.string().trim().min(1).max(80).parse(formData.get("name"));
+  const cents = dollarsToCents(String(formData.get("amount") ?? ""));
+  const due = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).safeParse(formData.get("due"));
+  if (cents == null || cents < 0 || !due.success) redirect("/money?error=Add%20a%20name,%20an%20amount,%20and%20a%20due%20date");
+  const notes = String(formData.get("note") ?? "").trim().slice(0, 500) || null;
+  const { data: bill, error } = await supabase
+    .from("bills")
+    .insert({
+      household_id: ctx.household.id,
+      name,
+      amount_cents: cents,
+      rrule: billRrule(String(formData.get("repeat") ?? "monthly")),
+      next_due_date: due.data,
+      autopay: formData.get("autopay") === "on",
+      notes,
+      is_subscription: /sub/i.test(name),
+      visibility: "household",
+      owner_member_id: ctx.member.id,
+    })
+    .select("id")
+    .single();
+  if (error || !bill) redirect("/money?error=Couldn't%20save%20that%20bill");
+  const { error: payError } = await supabase.from("bill_payments").insert({
+    bill_id: bill.id,
+    household_id: ctx.household.id,
+    due_date: due.data,
+    amount_cents: cents,
+    status: "unpaid",
+  });
+  if (payError) redirect("/money?error=Couldn't%20save%20that%20bill");
+  refresh();
+}
+
+export async function saveBillEdit(formData: FormData) {
+  const ctx = await requireContext();
+  const supabase = await createServer();
+  const billId = z.string().uuid().parse(formData.get("bill_id"));
+  const paymentId = z.string().uuid().parse(formData.get("payment_id"));
+  const name = z.string().trim().min(1).max(80).parse(formData.get("name"));
+  const cents = dollarsToCents(String(formData.get("amount") ?? ""));
+  const due = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).safeParse(formData.get("due"));
+  if (cents == null || !due.success) redirect("/money?error=Add%20an%20amount%20and%20a%20due%20date");
+  const scope = formData.get("scope") === "future" ? "future" : "one";
+  const notes = String(formData.get("note") ?? "").trim().slice(0, 500) || null;
+  const shared = {
+    name,
+    autopay: formData.get("autopay") === "on",
+    notes,
+    rrule: billRrule(String(formData.get("repeat") ?? "monthly")),
+    is_subscription: /sub/i.test(name),
+  };
+  if (scope === "future") {
+    await supabase.from("bills").update({ ...shared, amount_cents: cents, next_due_date: due.data }).eq("id", billId).eq("household_id", ctx.household.id);
+    await supabase.from("bill_payments").update({ amount_cents: cents }).eq("bill_id", billId).eq("household_id", ctx.household.id).eq("status", "unpaid");
+    await supabase.from("bill_payments").update({ amount_cents: cents, due_date: due.data }).eq("id", paymentId).eq("household_id", ctx.household.id);
+  } else {
+    await supabase.from("bills").update(shared).eq("id", billId).eq("household_id", ctx.household.id);
+    await supabase.from("bill_payments").update({ amount_cents: cents, due_date: due.data }).eq("id", paymentId).eq("household_id", ctx.household.id);
+  }
   refresh();
 }
 

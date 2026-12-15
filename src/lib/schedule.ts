@@ -17,6 +17,25 @@ export function nextWeekday(today: string, weekday: number): string {
 
 export type PaySchedule = "weekly" | "biweekly" | "twice" | "monthly";
 
+export function billRrule(repeat: string): string | null {
+  if (repeat === "weekly") return "FREQ=WEEKLY";
+  if (repeat === "biweekly") return "FREQ=WEEKLY;INTERVAL=2";
+  if (repeat === "quarterly") return "FREQ=MONTHLY;INTERVAL=3";
+  if (repeat === "yearly") return "FREQ=YEARLY";
+  if (repeat === "once") return null;
+  return "FREQ=MONTHLY";
+}
+
+export function repeatFromRrule(rrule: string | null | undefined): string {
+  if (!rrule) return "once";
+  if (rrule.includes("WEEKLY") && rrule.includes("INTERVAL=2")) return "biweekly";
+  if (rrule.includes("MONTHLY") && rrule.includes("INTERVAL=3")) return "quarterly";
+  if (rrule.includes("YEARLY")) return "yearly";
+  if (rrule.includes("WEEKLY")) return "weekly";
+  if (rrule.includes("MONTHLY")) return "monthly";
+  return "once";
+}
+
 export function scheduleRrule(schedule: PaySchedule): string {
   if (schedule === "weekly") return "FREQ=WEEKLY";
   if (schedule === "biweekly") return "FREQ=WEEKLY;INTERVAL=2";

@@ -7,11 +7,11 @@ function money(cents: number) {
   return <span className={cents < 0 ? "rose nums" : "nums"}>{formatCents(cents)}</span>;
 }
 
-export function ForecastCard({ forecast }: { forecast: Forecast }) {
+export function ForecastCard({ forecast, lowestCents }: { forecast: Forecast; lowestCents?: number }) {
   const payday = forecast.nextPayDate ? weekdayDate(forecast.nextPayDate) : "";
   return (
     <>
-      <button className="card forecast-card" type="button" popoverTarget="coming-up" data-testid="forecast">
+      <button className="card forecast-card" type="button" popoverTarget="coming-up" data-testid="forecast" data-lowest={lowestCents ?? forecast.lowestCents}>
         <span className="eyebrow">Forecast</span>
         <span className="forecast-line"><span>Should have today</span>{money(forecast.currentCents)}</span>
         <span className="forecast-line"><span>Lowest before next payday</span>{money(forecast.lowestCents)}</span>

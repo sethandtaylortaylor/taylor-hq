@@ -2,7 +2,7 @@ import { Plus } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 import { Avatar } from "@/components/bits";
-import { QuickAddForm } from "@/components/quick-add-form";
+import { AddMenu } from "@/components/add-menu";
 import { Nav } from "@/components/nav";
 import { ErrorNote, ThemeSync } from "@/components/offline";
 import type { AppContext } from "@/lib/session";
@@ -28,11 +28,7 @@ export function Shell({ ctx, children }: { ctx: AppContext; children: React.Reac
           <Plus size={26} strokeWidth={1.75} aria-hidden />
         </button>
       </div>
-      <div id="quick-add" popover="auto" className="sheet">
-        <p className="eyebrow">Quick add</p>
-        <h2>What needs remembering?</h2>
-        <QuickAddForm members={ctx.members} timeZone={ctx.household.time_zone} />
-      </div>
+      <AddMenu members={ctx.members} timeZone={ctx.household.time_zone} />
     </>
   );
 }

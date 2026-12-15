@@ -21,10 +21,10 @@ values
   ('22222222-2222-4222-8222-222222222222', '22222222-2222-4222-8222-222222222222', '{"sub":"22222222-2222-4222-8222-222222222222","email":"taylor@example.test","email_verified":true}', 'email', now(), now(), now()),
   ('33333333-3333-4333-8333-333333333333', '33333333-3333-4333-8333-333333333333', '{"sub":"33333333-3333-4333-8333-333333333333","email":"casey@example.test","email_verified":true}', 'email', now(), now(), now());
 
-insert into public.households (id, name, time_zone, dinner_note, dinner_on, created_by)
+insert into public.households (id, name, time_zone, dinner_note, dinner_on, created_by, setup_completed_at)
 values
-  ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'Taylor Family', 'America/Chicago', 'Tacos', current_date, '11111111-1111-4111-8111-111111111111'),
-  ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 'Other Household', 'America/Chicago', null, null, '33333333-3333-4333-8333-333333333333');
+  ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'Taylor Family', 'America/Chicago', 'Tacos', current_date, '11111111-1111-4111-8111-111111111111', now()),
+  ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 'Other Household', 'America/Chicago', null, null, '33333333-3333-4333-8333-333333333333', now());
 
 insert into public.members (id, household_id, user_id, role, display_name, color_key, birthdate, notes, sort_order) values
   ('a1111111-1111-4111-8111-111111111111', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', '11111111-1111-4111-8111-111111111111', 'adult', 'Seth', 'seth', '1990-04-12', 'Dad.', 0),

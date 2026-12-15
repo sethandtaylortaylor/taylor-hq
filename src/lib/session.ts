@@ -1,7 +1,7 @@
 import "server-only";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import type { CardPref } from "@/lib/ranking";
+import { parseHomeCards, type CardPref } from "@/lib/ranking";
 
 export type MemberRow = {
   id: string;
@@ -22,6 +22,7 @@ export type HouseholdRow = {
   week_start: number;
   dinner_note: string | null;
   dinner_on: string | null;
+  setup_completed_at: string | null;
 };
 
 export type PrefsRow = {
@@ -61,7 +62,7 @@ export async function requireContext(): Promise<AppContext> {
   if (!member) redirect("/onboarding");
 
   const [{ data: household }, { data: members }, { data: prefs }] = await Promise.all([
-    supabase.from("households").select("id, name, time_zone, week_start, dinner_note, dinner_on").eq("id", member.household_id).single(),
+    supabase.from("households").select("id, name, time_zone, week_start, dinner_note, dinner_on, setup_completed_at").eq("id", member.household_id).single(),
     supabase
       .from("members")
       .select("id, household_id, user_id, role, display_name, color_key, birthdate, notes, sort_order")
@@ -84,7 +85,7 @@ export async function requireContext(): Promise<AppContext> {
     prefs: {
       member_id: member.id,
       theme: (prefs?.theme as PrefsRow["theme"]) ?? "system",
-      home_cards: Array.isArray(prefs?.home_cards) ? (prefs.home_cards as CardPref[]) : [],
+      home_cards: parseHomeCards(prefs?.home_cards),
       quiet_hours_start: prefs?.quiet_hours_start ?? "21:30",
       quiet_hours_end: prefs?.quiet_hours_end ?? "06:30",
       digest_morning_at: prefs?.digest_morning_at ?? "06:45",

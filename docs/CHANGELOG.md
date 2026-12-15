@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-15 — Setup completion and the new home
+
+`households.setup_completed_at` is null until someone finishes guided setup or chooses Skip setup. A household that still has members but no other data opens setup after sign-in. The Family step lists the people who are already there. Apply `20261215050000_setup_completed.sql` and `20261215051000_family_rhythm.sql` by hand. The second file adds prayer requests, meals, and allowance entries.
+
+Saved home-card order from the previous design is ignored. A new save stores version 2, so the old hidden cards (bills before payday, recent updates) do not stay hidden.
+
+## 2026-12-13 — Add a bill from Money
+
+Bills has an Add bill sheet with the common-bill chips, amount, due date, repeat, autopay, and a note. Tap a bill to edit this occurrence or all future ones, or to delete it. The balance header no longer repeats the forecast. Apply `supabase/migrations/20261213210000_bill_notes.sql` for the note.
+
 ## 2026-12-13 — Checkbook cleanup and forecast
 
 Pickers are tappable rows, chips, or a two-choice segment instead of a browser dropdown. Amounts show a dollar sign and format to cents. Month headers say what came in and what went out. The forecast under the balance lists what you should have today, the low point before payday, payday itself, and the end of the month. Tap it for the coming weeks. Upcoming paychecks cover about eight weeks. Skip one, change one, or add a one-off. No new database migration.

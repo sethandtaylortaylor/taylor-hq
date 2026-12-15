@@ -1,20 +1,22 @@
 import Link from "next/link";
-import { payBill } from "@/app/actions";
 import { saveOpening } from "@/app/money/actions";
-import { deleteBill, saveBillDetails } from "@/app/setup/actions";
 import { Empty } from "@/components/bits";
-import { Checkbook, PaidToggle, type BookEntry } from "@/components/checkbook";
+import { BillsSection, type BillItem } from "@/components/bills";
+import { Checkbook, type BookEntry } from "@/components/checkbook";
 import { DateField, MoneyField } from "@/components/fields";
 import { ForecastCard } from "@/components/forecast-card";
 import { PaycheckList } from "@/components/paychecks";
 import { loadDomain } from "@/lib/domain";
 import { buildForecast, forecastHorizon, monthEnd, upcomingPaychecks, type PaySource, type StoredPaycheck } from "@/lib/forecast";
-import { formatCents, friendlyDate, friendlyPayday } from "@/lib/format";
+import { formatCents, friendlyPayday } from "@/lib/format";
 import { registerBalances } from "@/lib/register";
+import { repeatFromRrule } from "@/lib/schedule";
 import { requireContext } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 
-export default async function MoneyPage() {
+export default async function MoneyPage({ searchParams }: { searchParams: Promise<{ view?: string }> }) {
+  const query = await searchParams;
+  const view = query.view === "bills" || query.view === "paychecks" ? query.view : "register";
   const ctx = await requireContext();
   const domain = await loadDomain(ctx);
   const supabase = await createClient();
@@ -65,6 +67,7 @@ export default async function MoneyPage() {
   });
   book.sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt));
   const { data: sourceRows } = await supabase.from("income_sources").select("id, name, amount_cents, rrule, dtstart, earner_member_id, active").eq("household_id", ctx.household.id).eq("active", true);
+  const { data: billRows } = await supabase.from("bills").select("id, name, rrule, autopay, notes").eq("household_id", ctx.household.id).eq("active", true);
   const { data: payRows } = await supabase.from("paychecks").select("id, income_source_id, expected_date, expected_cents, status").eq("household_id", ctx.household.id);
   const who = new Map(ctx.members.map((member) => [member.id, member.display_name]));
   const sources: PaySource[] = (sourceRows ?? []).map((source) => ({
@@ -100,19 +103,28 @@ export default async function MoneyPage() {
   });
   const gap = domain.cash.nextPeriod?.gapCents ?? 0;
   const others = domain.accounts.filter((item) => item.kind !== "checking");
+  const monthKey = domain.today.slice(0, 7);
+  const spent = new Map<string, number>();
+  for (const entry of book) {
+    if (!entry.date.startsWith(monthKey) || entry.amountCents >= 0) continue;
+    const key = entry.category || "Other";
+    spent.set(key, (spent.get(key) ?? 0) + Math.abs(entry.amountCents));
+  }
+  const spending = [...spent.entries()].sort((a, b) => b[1] - a[1]);
+  const biggest = spending[0]?.[1] ?? 1;
   return (
     <>
       <h1>Money</h1>
+      <p className="subtitle">What you have, what is due, and what is coming in.</p>
       <nav className="views" aria-label="Money sections">
-        <a href="#register" aria-current="true">Register</a>
-        <a href="#bills">Bills</a>
-        <a href="#paychecks">Paychecks</a>
+        <Link href="/money" aria-current={view === "register" ? "true" : undefined}>Register</Link>
+        <Link href="/money?view=bills" aria-current={view === "bills" ? "true" : undefined}>Bills</Link>
+        <Link href="/money?view=paychecks" aria-current={view === "paychecks" ? "true" : undefined}>Paychecks</Link>
       </nav>
       {account ? (
         <article className="card hero">
           <p className="eyebrow">Checking</p>
           <p className="hero-num nums" data-testid="balance-current">{formatCents(balances.currentCents)}</p>
-          <p className="meta nums" data-testid="balance-projected">Projected {formatCents(balances.projectedCents)} after unpaid bills before payday</p>
           <p className="meta nums" data-testid="balance-cleared">Cleared {formatCents(balances.clearedCents)}</p>
         </article>
       ) : (
@@ -126,8 +138,28 @@ export default async function MoneyPage() {
           </form>
         </article>
       )}
-      <ForecastCard forecast={forecast} />
+      <ForecastCard forecast={forecast} lowestCents={forecast.lowestCents} />
+      {view === "register" ? (
+      <>
       <Checkbook entries={book} today={domain.today} members={ctx.members.map((member) => ({ id: member.id, display_name: member.display_name }))} />
+      {spending.length > 0 ? (
+        <section>
+          <p className="group-label">Spent this month</p>
+          <div className="group">
+            {spending.map(([name, cents]) => (
+              <div key={name} className="group-pad">
+                <div className="group-row">
+                  <strong>{name}</strong>
+                  <span className="trail nums">{formatCents(cents)}</span>
+                </div>
+                <div className="progress" role="presentation"><span style={{ width: `${Math.round((cents / biggest) * 100)}%` }} /></div>
+              </div>
+            ))}
+          </div>
+        </section>
+      ) : null}
+      </>
+      ) : null}
       {domain.paychecks.length === 0 ? (
         <Empty title="Add a paycheck and your bills, and this page will show what's left." action={<Link className="primary tap" href="/setup?step=pay">Add your paycheck</Link>} />
       ) : (
@@ -145,42 +177,25 @@ export default async function MoneyPage() {
           {domain.cash.nextPeriod.shortfall ? <p className="meta">Shortfall. Projected bills are more than the paycheck.</p> : <p className="ok">The next paycheck covers the bills.</p>}
         </article>
       ) : null}
-      <PaycheckList items={upcoming} deposits={futureDeposits} today={domain.today} members={ctx.members.map((member) => ({ id: member.id, display_name: member.display_name }))} />
-      <p className="group-label" id="bills">Bills</p>
-      {domain.payments.length === 0 ? <Empty title="No bills yet. Add one from the plus button." /> : (
-        <div className="group">
-          {domain.payments.map((payment) => (
-            <div key={payment.id} className="group-row">
-              {payment.status === "unpaid" ? (
-                <form action={payBill}>
-                  <input type="hidden" name="payment" value={payment.id} />
-                  <button className="check" type="submit" aria-label={`Mark ${payment.name} paid`} />
-                </form>
-              ) : <PaidToggle id={payment.id} name={payment.name} />}
-              <details className="editor">
-                <summary>
-                  <strong>{payment.name}</strong>
-                  <p className="meta">{friendlyDate(payment.due_date, domain.today)}{payment.status === "paid" ? " · Paid" : ""}</p>
-                </summary>
-                <form action={saveBillDetails}>
-                  <input type="hidden" name="bill_id" value={payment.bill_id} />
-                  <label className="field"><span>Name</span><input name="name" defaultValue={payment.name} aria-label={`Edit ${payment.name}`} required /></label>
-                  <MoneyField name="amount" label={`${payment.name} amount`} defaultValue={(Number(payment.amount_cents) / 100).toFixed(2)} required />
-                  <DateField name="due" label={`${payment.name} due`} defaultValue={payment.due_date} today={domain.today} required />
-                  <label className="row"><input type="checkbox" name="autopay" /> Autopay</label>
-                  <button className="primary" type="submit">Save {payment.name}</button>
-                </form>
-                <form action={deleteBill}>
-                  <input type="hidden" name="bill_id" value={payment.bill_id} />
-                  <button className="chip rose" type="submit">Delete {payment.name}</button>
-                </form>
-              </details>
-              <span className="trail nums">{formatCents(Number(payment.amount_cents))}</span>
-            </div>
-          ))}
-        </div>
-      )}
-      {others.length > 0 ? (
+      {view === "paychecks" ? <PaycheckList items={upcoming} deposits={futureDeposits} today={domain.today} members={ctx.members.map((member) => ({ id: member.id, display_name: member.display_name }))} /> : null}
+      {view === "bills" ? <BillsSection
+        today={domain.today}
+        bills={domain.payments.map((payment): BillItem => {
+          const template = (billRows ?? []).find((bill) => bill.id === payment.bill_id);
+          return {
+            paymentId: payment.id,
+            billId: payment.bill_id,
+            name: payment.name,
+            amountCents: Number(payment.amount_cents),
+            dueDate: payment.due_date,
+            status: payment.status,
+            autopay: Boolean(template?.autopay),
+            repeat: repeatFromRrule(template?.rrule as string | null),
+            notes: (template?.notes as string | null) ?? "",
+          };
+        })}
+      /> : null}
+      {view === "register" && others.length > 0 ? (
         <>
           <p className="group-label">Other accounts</p>
           <div className="group">

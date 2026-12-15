@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { ensureChecking } from "@/lib/checking";
 import { nextAfterCompletion, nextFixedDue } from "@/lib/recurrence";
-import { hideCard, moveCard, type CardId } from "@/lib/ranking";
+import { hideCard, moveCard, packHomeCards, type CardId } from "@/lib/ranking";
 import { parseQuickAdd, type QuickKind } from "@/lib/parser";
 import { logEvent } from "@/lib/logger";
 import { requireContext } from "@/lib/session";
@@ -54,6 +54,7 @@ export async function createHousehold(formData: FormData) {
     });
     if (kidError) redirect(`/onboarding?error=${encodeURIComponent(kidError.message)}`);
   }
+  await supabase.from("households").update({ setup_completed_at: new Date().toISOString() }).eq("id", hid);
   redirect("/");
 }
 
@@ -127,7 +128,7 @@ export async function saveCards(formData: FormData) {
   const ctx = await requireContext();
   const next = op === "hide" ? hideCard(ctx.prefs.home_cards, id, visible) : moveCard(ctx.prefs.home_cards, id, op === "up" ? -1 : 1, visible);
   const supabase = await createServer();
-  await supabase.from("member_preferences").update({ home_cards: next }).eq("member_id", ctx.member.id);
+  await supabase.from("member_preferences").update({ home_cards: packHomeCards(next) }).eq("member_id", ctx.member.id);
   revalidatePath("/");
 }
 

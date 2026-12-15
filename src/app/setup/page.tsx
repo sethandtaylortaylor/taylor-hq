@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { saveSetupChores, saveSetupFamily, saveSetupList, saveSetupPay, saveSetupRhythm } from "@/app/setup/actions";
+import { saveSetupChores, saveSetupFamily, saveSetupList, saveSetupPay, saveSetupRhythm, skipSetup } from "@/app/setup/actions";
 import { BillSetup } from "@/components/bill-setup";
 import { ChoiceField, DateField, MoneyField } from "@/components/fields";
 import { requireContext } from "@/lib/session";
@@ -30,7 +30,7 @@ export default async function SetupPage({ searchParams }: { searchParams: Promis
     <main className="auth setup">
       <p className="eyebrow">Set up Taylor HQ</p>
       <h1>{STEPS[index]?.label}</h1>
-      <p className="meta">Step {index + 1} of {STEPS.length}. About five minutes. You can skip and come back from Profile.</p>
+      <p className="meta">Step {index + 1} of {STEPS.length}. About five minutes. Church, school, and practice belong on the week. Skip setup when you want to come back from Profile.</p>
       <div className="progress" role="progressbar" aria-valuemin={1} aria-valuemax={STEPS.length} aria-valuenow={index + 1} aria-label="Setup progress">
         <span style={{ width: `${((index + 1) / STEPS.length) * 100}%` }} />
       </div>
@@ -41,7 +41,8 @@ export default async function SetupPage({ searchParams }: { searchParams: Promis
       {step === "rhythm" ? <RhythmStep members={ctx.members} /> : null}
       {step === "chores" ? <ChoreStep members={ctx.members} /> : null}
       {step === "list" ? <ListStep /> : null}
-      <p>{following ? <Link href={`/setup?step=${following}`}>Skip this step</Link> : <Link href="/">Finish later</Link>}</p>
+      <p>{following ? <Link href={`/setup?step=${following}`}>Skip this step</Link> : null}</p>
+      <form action={skipSetup}><button className="ghost" type="submit">Skip setup</button></form>
     </main>
   );
 }

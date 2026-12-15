@@ -8,7 +8,8 @@ import { formatCents, friendlyDate, friendlyDayTitle, friendlyPayday } from "@/l
 import { requireContext } from "@/lib/session";
 import type { CardId } from "@/lib/ranking";
 
-export default async function HomePage() {
+export default async function HomePage({ searchParams }: { searchParams: Promise<{ empty?: string }> }) {
+  const query = await searchParams;
   const ctx = await requireContext();
   const domain = await loadDomain(ctx);
   const visible = domain.cards.map((card) => card.id);
@@ -19,9 +20,17 @@ export default async function HomePage() {
   const overdueChores = domain.tasks.filter((task) => task.due_date && task.due_date < domain.today && !task.completed_at && !task.parent_task_id);
   const date = friendlyDayTitle(domain.today);
 
+  if (query.empty === "1") {
+    return (
+      <HomeFrame title={date.title} subtitle="Today at a glance">
+        <Empty title="Your home is ready when the family is." action={<Link className="primary tap" href="/setup">Set up Taylor HQ</Link>} />
+      </HomeFrame>
+    );
+  }
+
   return (
-    <HomeFrame title={date.title} subtitle={date.subtitle}>
-      {domain.cards.length === 0 ? <Empty title="A quiet day. Nothing is asking for you right now." action={<Link className="primary tap" href="/today">Open today</Link>} /> : null}
+    <HomeFrame title={date.title} subtitle={`${date.subtitle} · Today at a glance`}>
+      {domain.cards.length === 0 ? <Empty title="Your home is ready when the family is." action={<Link className="primary tap" href="/setup">Set up Taylor HQ</Link>} /> : null}
       {hero ? (
         <article className="card hero" data-testid="card-left_until_payday">
           <p className="eyebrow">Left until payday</p>

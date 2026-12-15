@@ -1,9 +1,10 @@
 import Link from "next/link";
+import { addAllowance } from "@/app/family/actions";
 import { retireMember, saveMemberDetails } from "@/app/setup/actions";
 import { requireContext } from "@/lib/session";
 import { loadDomain } from "@/lib/domain";
 import { Avatar, Empty } from "@/components/bits";
-import { ChoiceField, DateField } from "@/components/fields";
+import { ChoiceField, DateField, MoneyField } from "@/components/fields";
 import { localDate } from "@/lib/time";
 
 export default async function FamilyPage() {
@@ -14,6 +15,11 @@ export default async function FamilyPage() {
   return (
     <>
       <h1>Family</h1>
+      <p className="subtitle">People, lists, meals, and prayer.</p>
+      <div className="group">
+        <Link className="group-row" href="/family/meals"><div><strong>Meal plan</strong><p className="meta">Dinners and the grocery list</p></div></Link>
+        <Link className="group-row" href="/family/prayer"><div><strong>Prayer</strong><p className="meta">Requests and answered prayers</p></div></Link>
+      </div>
       <p className="group-label">Lists</p>
       {domain.lists.length === 0 ? <Empty title="Nothing on the list. Add what you need and it shows up for both of you." action={<Link className="primary tap" href="/family">Add from +</Link>} /> : (
         <div className="group">
@@ -62,6 +68,12 @@ export default async function FamilyPage() {
           </div>
         ))}
       </div>
+      <p className="group-label">Allowance</p>
+      <form action={addAllowance} className="card">
+        <ChoiceField name="member" label="Allowance kid" defaultValue={ctx.members.find((member) => member.role === "child")?.id ?? ""} options={ctx.members.filter((member) => member.role === "child").map((member) => ({ value: member.id, label: member.display_name }))} />
+        <MoneyField name="amount" label="Allowance amount" />
+        <button className="primary" type="submit" name="direction" value="earned">Add to allowance</button>
+      </form>
       <p className="group-label">Also</p>
       <div className="group">
         <Link className="group-row" href="/family/inbox"><div><strong>Inbox</strong></div></Link>
