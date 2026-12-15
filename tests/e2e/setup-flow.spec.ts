@@ -125,9 +125,9 @@ test("detail sheets edit and delete a bill, paycheck, chore, event, and member",
   await page.goto("/money?view=bills");
   await page.locator("#bills .row-open", { hasText: "Internet" }).click();
   await page.getByLabel("Edit Internet").fill("Fiber");
-  await page.getByRole("button", { name: "Save Internet" }).click();
+  await page.getByRole("button", { name: "Save Internet" }).click({ noWaitAfter: true });
+  await expect(page.locator("#bills .row-open", { hasText: "Fiber" })).toBeVisible();
   await page.goto("/money?view=bills");
-  await expect(page.locator("#bills")).toContainText("Fiber");
   await page.locator("#bills .row-open", { hasText: "Fiber" }).click();
   await page.getByRole("button", { name: "Delete Fiber" }).click();
   await page.getByRole("button", { name: "Confirm" }).click();
