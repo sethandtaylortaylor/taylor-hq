@@ -58,7 +58,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
         <section>
           {dayItems.length === 0 ? <Empty title="Nothing on this day. Add what the family needs to remember." /> : (
             <div className="group">
-              {date === domain.today ? <div className="now-mark"><span className="sr-only">Now</span><span /></div> : null}
+              {date === domain.today ? <div className="now-mark"><span className="sr-only">Now</span><span className="now-line" /></div> : null}
               {dayItems.filter((item) => !who || item.memberIds.includes(who) || item.memberIds.length === 0).map((item) => (
                 <SwipeRow
                   key={`${item.eventId}-${item.originalStart ?? item.startDate}`}

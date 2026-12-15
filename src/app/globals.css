@@ -122,9 +122,12 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 }
 .screen {
   width: min(100%, 720px);
+  max-width: 100%;
+  min-width: 0;
   margin: 0 auto;
   padding: calc(12px + env(safe-area-inset-top)) var(--gutter) calc(220px + env(safe-area-inset-bottom));
 }
+.screen main { min-width: 0; max-width: 100%; }
 .top {
   display: flex;
   align-items: center;
@@ -329,7 +332,11 @@ button:disabled { opacity: 0.55; }
   display: flex;
   flex-wrap: nowrap;
   gap: 8px;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
   overflow-x: auto;
+  overscroll-behavior-x: contain;
   scrollbar-width: none;
   margin-bottom: 8px;
   mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 28px), transparent);
@@ -390,8 +397,8 @@ button:disabled { opacity: 0.55; }
 .views a { min-height: 44px; display: grid; place-items: center; padding: 0 8px; border-radius: 12px; color: var(--ink-2); font-weight: 600; font-size: 15px; line-height: 20px; }
 .views a[aria-current="true"] { background: var(--accent-soft); color: var(--accent); }
 .timeline { position: relative; }
-.now-mark { display: flex; align-items: center; min-height: 12px; padding: 0 16px; }
-.now-mark span { display: block; height: 1px; width: 100%; background: var(--accent); }
+.now-mark { display: flex; align-items: center; min-height: 12px; padding: 0 16px; min-width: 0; max-width: 100%; }
+.now-line { display: block; height: 1px; width: 100%; background: var(--accent); }
 .check {
   width: 44px;
   height: 44px;
@@ -509,8 +516,8 @@ button:disabled { opacity: 0.55; }
 .stat-grid p { margin: 0; }
 .stat-grid strong { display: block; font-size: 15px; line-height: 20px; }
 .primary.block { display: flex; width: 100%; align-items: center; justify-content: center; margin-bottom: 16px; }
-.event-row { grid-template-columns: 72px 4px minmax(0, 1fr); justify-items: start; text-align: left; }
-.event-row .time-col { width: 72px; }
+.event-row { grid-template-columns: minmax(0, 72px) 4px minmax(0, 1fr); justify-items: start; text-align: left; max-width: 100%; }
+.event-row .time-col { width: 72px; max-width: 72px; min-width: 0; }
 .event-row .person-bar { justify-self: center; }
 .event-row > div { min-width: 0; text-align: left; }
 .details-link {
