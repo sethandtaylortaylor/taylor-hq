@@ -1,0 +1,93 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run test:unit
+      - name: Secret scan
+        run: bash scripts/check-secrets.sh
+
+  database:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.6.0
+      - run: sudo apt-get update && sudo apt-get install -y age postgresql-client
+      - run: npm ci
+      - run: supabase start
+      - name: RLS tests
+        run: |
+          set -a
+          eval "$(supabase status -o env | sed 's/^/export /')"
+          set +a
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/rls.sql
+      - name: Encrypted backup restore
+        run: |
+          set -a
+          eval "$(supabase status -o env | sed 's/^/export /')"
+          set +a
+          DATABASE_URL="$DB_URL" bash scripts/backup-restore-test.sh
+      - name: Client bundle has no service role
+        run: |
+          set -a
+          eval "$(supabase status -o env | sed 's/^/export /')"
+          set +a
+          printf 'NEXT_PUBLIC_SUPABASE_URL=%s\nNEXT_PUBLIC_SUPABASE_ANON_KEY=%s\nSUPABASE_SERVICE_ROLE_KEY=%s\n' "$API_URL" "$ANON_KEY" "$SERVICE_ROLE_KEY" > .env.local
+          npm run build
+          if grep -R "service_role" .next/static; then
+            echo "service role leaked into the client bundle" >&2
+            exit 1
+          fi
+
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.6.0
+      - run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: supabase start
+      - name: Build and test
+        run: |
+          set -a
+          eval "$(supabase status -o env | sed 's/^/export /')"
+          set +a
+          printf 'NEXT_PUBLIC_SUPABASE_URL=%s\nNEXT_PUBLIC_SUPABASE_ANON_KEY=%s\nSUPABASE_SERVICE_ROLE_KEY=%s\nNEXT_PUBLIC_APP_URL=http://localhost:3000\n' "$API_URL" "$ANON_KEY" "$SERVICE_ROLE_KEY" > .env.local
+          npm run build
+          npm run start -- -H 127.0.0.1 -p 3000 &
+          for i in $(seq 1 30); do curl -sf -o /dev/null http://localhost:3000/sign-in && break; sleep 1; done
+          npx playwright test
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: playwright-results
+          path: test-results
+          retention-days: 14
