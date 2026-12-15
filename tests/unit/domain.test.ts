@@ -7,7 +7,7 @@ import { describeQuickAdd, parseQuickAdd } from "@/lib/parser";
 import { buildForecast, monthEnd, monthMovement, upcomingPaychecks } from "@/lib/forecast";
 import { registerBalances } from "@/lib/register";
 import { rotationAssignee } from "@/lib/schedule";
-import { hideCard, rankHomeCards } from "@/lib/ranking";
+import { hideCard, parseHomeCards, rankHomeCards } from "@/lib/ranking";
 import {
   expandEvent,
   formatFloatingDate,
@@ -354,6 +354,13 @@ describe("checkbook labels and forecast", () => {
     });
     expect(forecast.lowestCents).toBeLessThan(0);
     expect(forecast.warning).toBe(true);
+  });
+});
+
+describe("home card prefs", () => {
+  it("drops hidden cards saved by the previous home", () => {
+    expect(parseHomeCards([{ id: "bills_before_payday", hidden: true }, { id: "recent_updates", hidden: true }])).toEqual([]);
+    expect(parseHomeCards({ v: 2, cards: [{ id: "dinner", hidden: true }] })).toEqual([{ id: "dinner", hidden: true }]);
   });
 });
 

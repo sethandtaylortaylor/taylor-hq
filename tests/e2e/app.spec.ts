@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
+import { addDaysYmd } from "@/lib/schedule";
+import { localDate } from "@/lib/time";
 
 test("home ranks overdue and a soon event above dinner", async ({ page }) => {
   await page.goto("/");
@@ -26,9 +28,12 @@ test("money shortfall and paying a bill survive refresh", async ({ page }) => {
   await page.goto("/money");
   await expect(page.getByTestId("shortfall")).toContainText("−$47");
   await expect(page.getByTestId("left-to-spend").first()).toBeVisible();
+  await page.getByRole("link", { name: "Bills" }).click();
   await page.getByRole("button", { name: "Mark Electric paid" }).click();
-  await expect(page.locator("summary", { hasText: "Electric" }).first()).toContainText(/paid/i);
+  await expect(page.locator("#bills .row-open", { hasText: "Electric" })).toContainText(/paid/i);
+  await page.goto("/money");
   await expect(page.getByTestId("register").getByText("Electric").first()).toBeVisible();
+  await page.goto("/money?view=bills");
   await page.reload();
   await expect(page.getByRole("button", { name: "Mark Electric paid" })).toHaveCount(0);
   await page.goto("/");
@@ -206,16 +211,18 @@ test("opening a row can delete an event", async ({ page }) => {
 });
 
 test("marking a bill paid adds a register payment and unchecking removes it", async ({ page }) => {
+  await page.goto("/money?view=bills");
+  await page.getByRole("button", { name: "Mark Water paid" }).first().click();
   await page.goto("/money");
-  await page.getByRole("button", { name: "Mark Water paid" }).click();
   const register = page.getByTestId("register");
   await expect(register.getByText("Water").first()).toBeVisible();
   await expect(register.getByText("Bill").first()).toBeVisible();
   await expect(register).toContainText("−$62.00");
+  await page.goto("/money?view=bills");
   await page.getByRole("button", { name: "Mark Water unpaid" }).click();
   await page.getByRole("button", { name: "Remove Water" }).click();
   await expect(register.getByText("Water")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Mark Water paid" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Mark Water paid" }).first()).toBeVisible();
 });
 
 test("quick add previews a deposit and a payment", async ({ page }) => {
@@ -230,6 +237,85 @@ test("quick add previews a deposit and a payment", async ({ page }) => {
   await page.getByLabel("Quick add text").fill("Water bill $62 Fri");
   await expect(page.getByTestId("quick-preview")).toContainText("Bill");
   await expect(page.getByTestId("quick-preview")).toContainText("Water");
+});
+
+test("adding a bill from the sheet shows it and lowers the forecast", async ({ page }) => {
+  await page.goto("/money?view=bills");
+  const before = Number(await page.getByTestId("forecast").getAttribute("data-lowest"));
+  await page.getByRole("button", { name: "+ Add bill" }).click();
+  const sheet = page.locator(".sheet:popover-open");
+  await sheet.getByRole("button", { name: "Water", exact: true }).click();
+  await sheet.getByLabel("Bill name").fill("Pond");
+  await sheet.getByLabel("Bill amount").fill("62");
+  await sheet.getByLabel("Next due").fill(addDaysYmd(localDate(new Date(), "America/Chicago"), 2));
+  await sheet.getByRole("group", { name: "Repeat" }).getByRole("button", { name: "Monthly" }).click();
+  await sheet.getByRole("button", { name: "Save bill" }).click();
+  await expect(page.locator("#bills .row-open", { hasText: "Pond" })).toBeVisible();
+  const after = Number(await page.getByTestId("forecast").getAttribute("data-lowest"));
+  expect(before - after).toBe(6200);
+});
+
+test("editing a bill for all future updates the forecast", async ({ page }) => {
+  await page.goto("/money?view=bills");
+  const added = page.locator("#bills .row-open", { hasText: "Pond" }).last();
+  await added.click();
+  const sheet = page.locator(".sheet:popover-open");
+  const before = Number(await page.getByTestId("forecast").getAttribute("data-lowest"));
+  await sheet.getByLabel("Pond amount").fill("70");
+  await sheet.getByRole("group", { name: "Pond scope" }).getByRole("button", { name: "All future" }).click();
+  await sheet.getByRole("button", { name: "Save Pond" }).click();
+  await expect(page.locator("#bills .group-row", { hasText: "Pond" })).toContainText("$70.00");
+  const after = Number(await page.getByTestId("forecast").getAttribute("data-lowest"));
+  expect(before - after).toBe(800);
+});
+
+test("home empty state renders without an error", async ({ page }) => {
+  await page.goto("/?empty=1");
+  await expect(page.getByRole("heading")).toBeVisible();
+  await expect(page.getByText("Today at a glance")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Set up Taylor HQ" })).toBeVisible();
+});
+
+test("the add menu opens each kind", async ({ page }) => {
+  await page.goto("/");
+  await page.getByTestId("quick-add").click();
+  for (const name of ["Event", "Bill", "Payment", "Deposit", "Task", "Grocery", "Note"]) {
+    await page.getByRole("group", { name: "Add menu" }).getByRole("button", { name, exact: true }).click();
+    await expect(page.getByTestId("add-panel")).toHaveText(name);
+  }
+});
+
+test("a meal can add ingredients to the grocery list", async ({ page }) => {
+  await page.goto("/family/meals");
+  const ingredient = `Masa ${Date.now()}`;
+  await page.getByLabel("Meal title").fill("Tuesday tacos");
+  await page.getByRole("textbox", { name: "Ingredients" }).fill(ingredient);
+  await page.getByRole("checkbox", { name: "Add ingredients to the grocery list" }).check();
+  await page.getByRole("button", { name: "Save meal" }).click();
+  await page.goto("/family");
+  await page.getByRole("link", { name: /Walmart/ }).click();
+  await expect(page.getByText(ingredient)).toBeVisible();
+});
+
+test("a prayer request can be added and marked answered", async ({ page }) => {
+  await page.goto("/family/prayer");
+  await page.getByLabel("Prayer request").fill("Safe travel");
+  await page.getByRole("button", { name: "Add request" }).click();
+  const request = page.locator(".group-row", { hasText: "Safe travel" }).first();
+  await expect(request).toBeVisible();
+  await request.getByRole("button", { name: "Mark answered" }).click();
+  await expect(request).toContainText("Answered");
+});
+
+test("layouts do not scroll sideways on phone widths", async ({ page }) => {
+  for (const width of [375, 393, 430]) {
+    await page.setViewportSize({ width, height: 852 });
+    for (const path of ["/", "/today", "/money", "/family", "/profile"]) {
+      await page.goto(path);
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      expect(overflow, `${path} at ${width}`).toBeLessThanOrEqual(1);
+    }
+  }
 });
 
 test("screenshots at phone sizes", async ({ browser }) => {

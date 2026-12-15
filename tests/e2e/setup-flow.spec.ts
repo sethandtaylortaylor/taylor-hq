@@ -68,9 +68,11 @@ test("a new household can set up pay, bills, events, and a rotating chore", asyn
   await page.goto("/money");
   await expect(page.getByTestId("left-to-spend")).toContainText(left);
   await expect(page.getByTestId("shortfall")).toContainText("$3,000");
+  await page.getByRole("link", { name: "Paychecks" }).click();
   await expect(page.locator("#paychecks")).toContainText("Alex payday");
   await expect(page.locator("#paychecks")).toContainText("Blake payday");
-  await expect(page.locator("#bills + .group")).toContainText("Rent");
+  await page.getByRole("link", { name: "Bills" }).click();
+  await expect(page.locator("#bills")).toContainText("Rent");
   await page.goto("/today?view=agenda");
   await expect(page.getByText("School pickup").first()).toBeVisible();
   await expect(page.getByText("Soccer practice").first()).toBeVisible();
@@ -111,7 +113,7 @@ test("detail sheets edit and delete a bill, paycheck, chore, event, and member",
     if ((await details.getAttribute("open")) === null) await details.locator("summary").click();
     return details;
   }
-  await page.goto("/money");
+  await page.goto("/money?view=paychecks");
   const paycheck = await openDetails("Alex payday");
   await paycheck.getByLabel("Alex payday amount").fill("750");
   await paycheck.getByRole("button", { name: "Save Alex payday" }).click();
@@ -120,21 +122,25 @@ test("detail sheets edit and delete a bill, paycheck, chore, event, and member",
   await paycheckAgain.getByRole("button", { name: "Delete Alex payday" }).click();
   await expect(page.getByText("Alex payday")).toHaveCount(0);
 
-  await openDetails("Internet");
+  await page.goto("/money?view=bills");
+  await page.locator("#bills .row-open", { hasText: "Internet" }).click();
   await page.getByLabel("Edit Internet").fill("Fiber");
   await page.getByRole("button", { name: "Save Internet" }).click();
-  await expect(page.locator("#bills + .group")).toContainText("Fiber");
-  await openDetails("Fiber");
+  await page.goto("/money?view=bills");
+  await expect(page.locator("#bills")).toContainText("Fiber");
+  await page.locator("#bills .row-open", { hasText: "Fiber" }).click();
   await page.getByRole("button", { name: "Delete Fiber" }).click();
-  await expect(page.getByText("Fiber")).toHaveCount(0);
+  await page.getByRole("button", { name: "Confirm" }).click();
+  await expect(page.locator("#bills .row-open", { hasText: "Fiber" })).toHaveCount(0);
 
-  await page.goto("/today");
+  const pianoDay = nextWeekday(today, 0);
+  await page.goto(`/today?date=${pianoDay}`);
   const piano = await openDetails("Edit Piano");
   await piano.getByRole("group", { name: "Delete Piano scope" }).getByRole("button", { name: "This one" }).click();
   await piano.getByRole("button", { name: "Delete Piano" }).click();
   await page.goto("/today?view=agenda");
   await expect(page.getByText("Piano").first()).toBeVisible();
-  const nextPiano = addDaysYmd(nextWeekday(today, 0), 7);
+  const nextPiano = addDaysYmd(pianoDay, 7);
   await page.goto(`/today?date=${nextPiano}`);
   const pianoSeries = await openDetails("Edit Piano");
   await pianoSeries.getByRole("group", { name: "Delete Piano scope" }).getByRole("button", { name: "All future" }).click();
