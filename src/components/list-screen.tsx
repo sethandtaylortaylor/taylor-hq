@@ -135,13 +135,13 @@ export function ListScreen({
       {toast ? <p className="banner error" role="status" data-testid="toast">{toast}</p> : null}
       <p><a className="chip" href={shop ? "?" : "?shop=1"}>{shop ? "Done shopping" : "Shopping mode"}</a></p>
       {open.length === 0 ? <p data-testid="empty">Nothing on the list. Add what you need and it shows up right away.</p> : (
-        [...new Map(open.map((item) => [item.aisle || "Anything", [] as typeof open])).keys()].map((aisle) => (
+        groupByAisle(open).map(([aisle, rows]) => (
         <div key={aisle}>
           <p className="group-label">{aisle}</p>
           <div className="group">
-          {open.filter((item) => (item.aisle || "Anything") === aisle).map((item) => (
+          {rows.map((item) => (
             <div key={item.id} className="group-row" data-testid="list-item">
-              <button className="check" type="button" aria-label={`Check ${item.name}`} onClick={() => void toggle(item)} />
+              <CheckButton label={`Check ${item.name}`} onCheck={() => void toggle(item)} />
               <div>
                 <strong>{item.name}</strong>
                 <p className="meta">Added by {names.get(item.added_by) ?? "someone"}{item.aisle ? ` · ${item.aisle}` : ""}</p>
@@ -189,4 +189,19 @@ export function ListScreen({
       </form>
     </div>
   );
+}
+
+function groupByAisle(items: Item[]): [string, Item[]][] {
+  const groups = new Map<string, Item[]>();
+  for (const item of items) {
+    const aisle = item.aisle || "Anything";
+    const rows = groups.get(aisle) ?? [];
+    rows.push(item);
+    groups.set(aisle, rows);
+  }
+  return [...groups.entries()];
+}
+
+function CheckButton({ label, onCheck }: { label: string; onCheck: () => void }) {
+  return <button className="check" type="button" aria-label={label} onClick={onCheck} />;
 }

@@ -13,7 +13,7 @@ export default async function MealsPage() {
   return (
     <>
       <h1>Meals</h1>
-      <p className="subtitle">The week's dinners. Ingredients can land on the grocery list.</p>
+      <p className="subtitle">Dinners for the week. Ingredients can land on the grocery list.</p>
       <form action={saveMeal} className="card">
         <label className="field"><span>Dinner</span><input name="title" required placeholder="Tacos" aria-label="Meal title" /></label>
         <label className="field"><span>Date</span><input name="date" type="date" required defaultValue={today} aria-label="Meal date" /></label>
