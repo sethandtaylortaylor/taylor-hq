@@ -1,4 +1,5 @@
 import { convertInbox } from "@/app/actions";
+import { ScreenHeader } from "@/components/screen-header";
 import { Empty } from "@/components/bits";
 import { loadDomain } from "@/lib/domain";
 import { requireContext } from "@/lib/session";
@@ -9,7 +10,7 @@ export default async function InboxPage() {
   const open = domain.inbox.filter((item) => !item.processed_at);
   return (
     <>
-      <h1>Inbox</h1>
+      <ScreenHeader eyebrow="Notes to sort" title="Inbox" />
       {open.length === 0 ? <Empty title="The inbox is clear. Capture a note from the plus button." /> : null}
       {open.map((item) => (
         <article key={item.id} className="card">

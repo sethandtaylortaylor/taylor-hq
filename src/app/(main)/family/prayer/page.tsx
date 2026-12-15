@@ -1,4 +1,5 @@
 import { addPrayer, answerPrayer } from "@/app/family/actions";
+import { ScreenHeader } from "@/components/screen-header";
 import { friendlyDate } from "@/lib/format";
 import { requireContext } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
@@ -12,8 +13,7 @@ export default async function PrayerPage() {
   const rows = data ?? [];
   return (
     <>
-      <h1>Prayer</h1>
-      <p className="subtitle">Requests and the ones already answered.</p>
+      <ScreenHeader eyebrow="Requests and answered prayers" title="Prayer" />
       <form action={addPrayer} className="card">
         <label className="field"><span>Request</span><input name="body" required placeholder="Safe travel" aria-label="Prayer request" /></label>
         <button className="primary" type="submit">Add request</button>

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ScreenHeader } from "@/components/screen-header";
 import { saveMeal } from "@/app/family/actions";
 import { weekdayDate } from "@/lib/format";
 import { requireContext } from "@/lib/session";
@@ -12,8 +13,7 @@ export default async function MealsPage() {
   const { data } = await supabase.from("meals").select("id, meal_date, title, ingredients").eq("household_id", ctx.household.id).order("meal_date");
   return (
     <>
-      <h1>Meals</h1>
-      <p className="subtitle">Dinners for the week. Ingredients can land on the grocery list.</p>
+      <ScreenHeader eyebrow="Dinners for the week" title="Meals" />
       <form action={saveMeal} className="card">
         <label className="field"><span>Dinner</span><input name="title" required placeholder="Tacos" aria-label="Meal title" /></label>
         <label className="field"><span>Date</span><input name="date" type="date" required defaultValue={today} aria-label="Meal date" /></label>

@@ -14,7 +14,7 @@ const REPEATS = [
   { value: "FREQ=YEARLY", label: "Yearly" },
 ];
 
-export function QuickAddForm({ members, timeZone }: { members: { id: string; display_name: string }[]; timeZone: string }) {
+export function QuickAddForm({ members, timeZone, plain = false }: { members: { id: string; display_name: string }[]; timeZone: string; plain?: boolean }) {
   const [text, setText] = useState("");
   const [repeat, setRepeat] = useState("none");
   const [person, setPerson] = useState("");
@@ -37,22 +37,15 @@ export function QuickAddForm({ members, timeZone }: { members: { id: string; dis
   }, [text, repeat, person, members, timeZone]);
 
   return (
-    <form action={quickAdd}>
+    <form action={quickAdd} className="type-instead">
       <label className="field">
-        <span>Say it simply</span>
+        <span>Type it instead</span>
         <textarea name="text" required placeholder="every Tue 5:30 practice @Judah" aria-label="Quick add text" value={text} onChange={(event) => setText(event.target.value)} />
       </label>
-      <ChoiceField name="repeat" label="Repeat" defaultValue={repeat} onValue={setRepeat} options={REPEATS} />
-      <ChoiceField name="person" label="Person" defaultValue={person} onValue={setPerson} options={[{ value: "", label: "Anyone" }, ...members.map((member) => ({ value: member.id, label: member.display_name }))]} />
-      <p className="meta" data-testid="quick-preview">{preview}</p>
-      <div className="chip-row">
-        <button className="primary" type="submit">Add</button>
-        <button className="chip" type="submit" name="kind" value="task">Task</button>
-        <button className="chip" type="submit" name="kind" value="event">Event</button>
-        <button className="chip" type="submit" name="kind" value="list_item">List item</button>
-        <button className="chip" type="submit" name="kind" value="bill">Bill</button>
-        <button className="chip" type="submit" name="kind" value="note">Note</button>
-      </div>
+      {plain ? null : <ChoiceField name="repeat" label="Repeat" defaultValue={repeat} onValue={setRepeat} options={REPEATS} />}
+      {plain ? null : <ChoiceField name="person" label="Person" defaultValue={person} onValue={setPerson} options={[{ value: "", label: "Anyone" }, ...members.map((member) => ({ value: member.id, label: member.display_name }))]} />}
+      {text.trim() ? <p className="meta" data-testid="quick-preview">{preview}</p> : <p className="meta" data-testid="quick-preview" hidden>{preview}</p>}
+      <button className="primary" type="submit">Add</button>
     </form>
   );
 }

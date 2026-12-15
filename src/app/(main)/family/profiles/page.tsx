@@ -1,4 +1,5 @@
 import { saveMember } from "@/app/actions";
+import { ScreenHeader } from "@/components/screen-header";
 import { Avatar } from "@/components/bits";
 import { ChoiceField, DateField } from "@/components/fields";
 import { requireContext } from "@/lib/session";
@@ -12,7 +13,7 @@ export default async function ProfilesPage() {
   const colorOptions = colors.map((color) => ({ value: color, label: color.charAt(0).toUpperCase() + color.slice(1) }));
   return (
     <>
-      <h1>Profiles</h1>
+      <ScreenHeader eyebrow="People" title="Profiles" />
       {ctx.members.map((member) => (
         <article key={member.id} className="card">
           <div className="row">

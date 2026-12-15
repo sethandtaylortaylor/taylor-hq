@@ -52,8 +52,9 @@ export function stepPayDate(date: string, rrule: string): string | null {
   }
   if (rrule.includes("BYMONTHDAY")) return addDaysYmd(date, 15);
   if (rrule.includes("FREQ=MONTHLY")) {
+    const interval = Math.max(1, Number(/INTERVAL=(\d+)/.exec(rrule)?.[1] ?? "1") || 1);
     const [year, month, day] = date.split("-").map(Number);
-    const next = new Date(Date.UTC(year!, month!, 1, 12));
+    const next = new Date(Date.UTC(year!, month! - 1 + interval, 1, 12));
     const last = new Date(Date.UTC(next.getUTCFullYear(), next.getUTCMonth() + 1, 0)).getUTCDate();
     const clamped = Math.min(day!, last);
     return `${next.getUTCFullYear()}-${pad(next.getUTCMonth() + 1)}-${pad(clamped)}`;

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { createInvite, saveAppearance, saveNotifications, signOut } from "@/app/actions";
 import { requireContext } from "@/lib/session";
 import { ChangePassword } from "@/components/change-password";
+import { ScreenHeader } from "@/components/screen-header";
 import { PasskeyButton } from "@/components/passkey";
 
 export default async function ProfilePage({ searchParams }: { searchParams: Promise<{ invite?: string; error?: string }> }) {
@@ -11,8 +12,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
   const inviteLink = query.invite ? `${origin}/invite/${query.invite}` : "";
   return (
     <>
-      <h1>Profile</h1>
-      <p className="muted">{ctx.member.display_name} · {ctx.email}</p>
+      <ScreenHeader eyebrow={ctx.email} title="Profile" />
       <section className="card">
         <p className="eyebrow">Appearance</p>
         <form action={saveAppearance} className="chip-row">

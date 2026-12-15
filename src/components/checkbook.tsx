@@ -1,5 +1,6 @@
 "use client";
 
+import { ArrowDownLeft, ArrowUpRight } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { deleteEntry, saveEntry, toggleCleared, unpayBill } from "@/app/money/actions";
 import { ChoiceField, DateField, MoneyField } from "@/components/fields";
@@ -47,12 +48,13 @@ export function Checkbook({
 }) {
   const sheet = useRef<HTMLDivElement>(null);
   const [query, setQuery] = useState("");
+  const [clearedOnly, setClearedOnly] = useState(false);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [sheetToken, setSheetToken] = useState(0);
   const needle = query.trim().toLowerCase();
   const visible = useMemo(
-    () => entries.filter((entry) => !needle || `${entry.payee} ${entry.note} ${entry.category} ${entry.link}`.toLowerCase().includes(needle)),
-    [entries, needle],
+    () => entries.filter((entry) => (!clearedOnly || entry.cleared) && (!needle || `${entry.payee} ${entry.note} ${entry.category} ${entry.link}`.toLowerCase().includes(needle))),
+    [entries, needle, clearedOnly],
   );
   const months = useMemo(() => {
     const groups = new Map<string, BookEntry[]>();
@@ -84,11 +86,12 @@ export function Checkbook({
   return (
     <section id="register" data-testid="register">
       <div className="pair">
-        <button className="primary" type="button" onClick={() => open(blank("deposit"))}>+ Deposit</button>
-        <button className="ghost" type="button" onClick={() => open(blank("payment"))}>− Payment</button>
+        <button className="primary" type="button" onClick={() => open(blank("deposit"))}><ArrowUpRight size={18} aria-hidden /> Deposit</button>
+        <button className="ghost" type="button" onClick={() => open(blank("payment"))}><ArrowDownLeft size={18} aria-hidden /> Payment</button>
       </div>
-      <label className="field">
-        <span>Search</span>
+      <button className={clearedOnly ? "chip on" : "chip"} type="button" aria-pressed={clearedOnly} onClick={() => setClearedOnly((value) => !value)}>Cleared only</button>
+      <label className="field field-tight">
+        <span className="sr-only">Search</span>
         <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Payee or category" aria-label="Search the register" />
       </label>
       {months.length === 0 ? <p className="meta">No entries yet. A deposit or a payment will show up here.</p> : months.map(([month, rows]) => {

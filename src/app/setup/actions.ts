@@ -262,6 +262,10 @@ export async function deleteBill(formData: FormData) {
   const ctx = await requireContext();
   const supabase = await createServer();
   const id = z.string().uuid().parse(formData.get("bill_id"));
+  const { data: bill } = await supabase.from("bills").select("id, household_id, name, amount_cents, rrule, next_due_date, autopay, notes, is_subscription, visibility, owner_member_id, active").eq("id", id).eq("household_id", ctx.household.id).maybeSingle();
+  const { data: payments } = await supabase.from("bill_payments").select("id, bill_id, household_id, due_date, amount_cents, status").eq("bill_id", id).eq("household_id", ctx.household.id);
+  const { rememberUndo } = await import("@/lib/undo");
+  if (bill) await rememberUndo({ kind: "bill", name: bill.name, householdId: ctx.household.id, bill, payments: payments ?? [] });
   await supabase.from("bill_payments").delete().eq("bill_id", id).eq("household_id", ctx.household.id);
   await supabase.from("bills").delete().eq("id", id).eq("household_id", ctx.household.id);
   revalidatePath("/money");

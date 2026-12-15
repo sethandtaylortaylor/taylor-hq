@@ -208,7 +208,7 @@ export async function loadDomain(ctx: AppContext): Promise<Domain> {
 
   return {
     today,
-    occurrences,
+    occurrences: dedupeOccurrences(occurrences, ctx.household.time_zone),
     tasks: (tasks.data ?? []) as TaskRow[],
     assignees: assignees.data ?? [],
     lists: (lists.data ?? []) as ListRow[],
@@ -232,6 +232,19 @@ export async function loadDomain(ctx: AppContext): Promise<Domain> {
     membersById: new Map(ctx.members.map((member) => [member.id, member])),
     nextUp: next ?? null,
   };
+}
+
+function dedupeOccurrences(items: Occurrence[], zone: string): Occurrence[] {
+  const seen = new Set<string>();
+  const unique: Occurrence[] = [];
+  for (const item of items) {
+    const day = item.allDay ? item.startDate ?? "" : item.startsAt ? localDate(new Date(item.startsAt), zone) : "";
+    const key = `${item.eventId}:${day}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    unique.push(item);
+  }
+  return unique;
 }
 
 export function cardLabel(id: CardId): string {

@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createBrowser } from "@/lib/supabase/browser";
+import { ScreenHeader } from "@/components/screen-header";
 
 type Item = {
   id: string;
@@ -130,8 +131,7 @@ export function ListScreen({
 
   return (
     <div className={shop ? "shop" : undefined}>
-      <p className="eyebrow">{shop ? "Shopping" : "List"}</p>
-      <h1>{listName}</h1>
+      <ScreenHeader eyebrow={shop ? "Shopping" : "List"} title={listName} />
       {toast ? <p className="banner error" role="status" data-testid="toast">{toast}</p> : null}
       <p><a className="chip" href={shop ? "?" : "?shop=1"}>{shop ? "Done shopping" : "Shopping mode"}</a></p>
       {open.length === 0 ? <p data-testid="empty">Nothing on the list. Add what you need and it shows up right away.</p> : (

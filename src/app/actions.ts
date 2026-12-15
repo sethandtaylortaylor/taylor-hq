@@ -10,6 +10,7 @@ import { hideCard, moveCard, packHomeCards, type CardId } from "@/lib/ranking";
 import { parseQuickAdd, type QuickKind } from "@/lib/parser";
 import { logEvent } from "@/lib/logger";
 import { requireContext } from "@/lib/session";
+import { forgetUndo, rememberUndo } from "@/lib/undo";
 import { createClient as createServer } from "@/lib/supabase/server";
 import { localDate } from "@/lib/time";
 
@@ -484,10 +485,42 @@ export async function deleteEvent(formData: FormData) {
       { onConflict: "event_id,original_start" },
     );
   } else {
-    await supabase.from("events").update({ deleted_at: new Date().toISOString() }).eq("id", id);
+    await supabase.from("events").update({ deleted_at: new Date().toISOString() }).eq("id", id).eq("household_id", ctx.household.id);
   }
+  await rememberUndo({ kind: "event", id, scope, original, householdId: ctx.household.id });
   revalidatePath("/today");
   revalidatePath("/");
+}
+
+export async function restoreUndo(formData: FormData) {
+  const ctx = await requireContext();
+  const supabase = await createServer();
+  const raw = String(formData.get("payload") ?? "");
+  const data = JSON.parse(raw) as {
+    kind?: string;
+    id?: string;
+    scope?: string;
+    original?: string;
+    householdId?: string;
+    bill?: Record<string, unknown>;
+    payments?: Record<string, unknown>[];
+  };
+  if (data.householdId && data.householdId !== ctx.household.id) return;
+  if (data.kind === "event" && data.id) {
+    if (data.scope === "one" && data.original) {
+      await supabase.from("event_overrides").delete().eq("event_id", data.id).eq("household_id", ctx.household.id).eq("original_start", data.original);
+    } else {
+      await supabase.from("events").update({ deleted_at: null }).eq("id", data.id).eq("household_id", ctx.household.id);
+    }
+  }
+  if (data.kind === "bill" && data.bill) {
+    await supabase.from("bills").insert(data.bill);
+    if (data.payments?.length) await supabase.from("bill_payments").insert(data.payments);
+  }
+  await forgetUndo();
+  revalidatePath("/");
+  revalidatePath("/today");
+  revalidatePath("/money");
 }
 
 export async function convertInbox(formData: FormData) {

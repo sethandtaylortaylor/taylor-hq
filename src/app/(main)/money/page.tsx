@@ -5,6 +5,8 @@ import { BillsSection, type BillItem } from "@/components/bills";
 import { Checkbook, type BookEntry } from "@/components/checkbook";
 import { DateField, MoneyField } from "@/components/fields";
 import { ForecastCard } from "@/components/forecast-card";
+import { ScreenHeader } from "@/components/screen-header";
+import { TickCents } from "@/components/tick";
 import { PaycheckList } from "@/components/paychecks";
 import { loadDomain } from "@/lib/domain";
 import { buildForecast, forecastHorizon, monthEnd, upcomingPaychecks, type PaySource, type StoredPaycheck } from "@/lib/forecast";
@@ -114,18 +116,19 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
   const biggest = spending[0]?.[1] ?? 1;
   return (
     <>
-      <h1>Money</h1>
-      <p className="subtitle">What you have, what is due, and what is coming in.</p>
+      <ScreenHeader eyebrow="What you have" title="Money" />
       <nav className="views" aria-label="Money sections">
         <Link href="/money" aria-current={view === "register" ? "true" : undefined}>Register</Link>
         <Link href="/money?view=bills" aria-current={view === "bills" ? "true" : undefined}>Bills</Link>
         <Link href="/money?view=paychecks" aria-current={view === "paychecks" ? "true" : undefined}>Paychecks</Link>
       </nav>
       {account ? (
-        <article className="card hero">
-          <p className="eyebrow">Checking</p>
-          <p className="hero-num nums" data-testid="balance-current">{formatCents(balances.currentCents)}</p>
-          <p className="meta nums" data-testid="balance-cleared">Cleared {formatCents(balances.clearedCents)}</p>
+        <article className="card hero balance-card">
+          <div className="balance-line">
+            <TickCents cents={balances.currentCents} testId="balance-current" />
+            <span className="pill-stat nums" data-testid="balance-cleared">Cleared {formatCents(balances.clearedCents)}</span>
+          </div>
+          <ForecastCard forecast={forecast} lowestCents={forecast.lowestCents} compact />
         </article>
       ) : (
         <article className="card">
@@ -138,7 +141,6 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
           </form>
         </article>
       )}
-      <ForecastCard forecast={forecast} lowestCents={forecast.lowestCents} />
       {view === "register" ? (
       <>
       <Checkbook entries={book} today={domain.today} members={ctx.members.map((member) => ({ id: member.id, display_name: member.display_name }))} />

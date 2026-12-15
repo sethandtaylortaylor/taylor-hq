@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ScreenHeader } from "@/components/screen-header";
 import { completeChore, deleteEvent, saveEvent } from "@/app/actions";
 import { deleteChore, saveChoreDetails } from "@/app/setup/actions";
 import { rotationAssignee } from "@/lib/schedule";
@@ -8,15 +9,17 @@ import { ClientTime } from "@/components/client-time";
 import { SwipeRow } from "@/components/swipe-row";
 import { loadDomain } from "@/lib/domain";
 import { friendlyDate, friendlyDayTitle, monthDayNumber, weekdayLetter } from "@/lib/format";
+import { formatWallClock } from "@/lib/recurrence";
 import { requireContext } from "@/lib/session";
 import { localDate } from "@/lib/time";
 
-export default async function TodayPage({ searchParams }: { searchParams: Promise<{ view?: string; date?: string }> }) {
+export default async function TodayPage({ searchParams }: { searchParams: Promise<{ view?: string; date?: string; who?: string }> }) {
   const params = await searchParams;
   const ctx = await requireContext();
   const domain = await loadDomain(ctx);
   const view = params.view ?? "day";
   const date = params.date ?? domain.today;
+  const who = params.who ?? "";
   const dayItems = domain.occurrences.filter((item) => (item.allDay ? item.startDate === date : item.startsAt && localDate(new Date(item.startsAt), ctx.household.time_zone) === date));
   const chores = domain.tasks.filter((task) => !task.parent_task_id && task.due_date === date && !task.completed_at);
   const week = weekDates(date);
@@ -24,8 +27,13 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
 
   return (
     <>
-      <h1>{view === "day" ? title.title : "Today"}</h1>
-      {view === "day" ? <p className="subtitle">{title.subtitle}</p> : null}
+      <ScreenHeader eyebrow={view === "day" ? title.subtitle : "Calendar"} title={view === "day" ? title.title : "Today"} />
+      <div className="chip-row" role="group" aria-label="People">
+        <Link className={who ? "chip" : "chip on"} href={`/today?view=${view}&date=${date}`}>Everyone</Link>
+        {ctx.members.map((member) => (
+          <Link key={member.id} className={who === member.id ? "chip on" : "chip"} href={`/today?view=${view}&date=${date}&who=${member.id}`}>{member.display_name}</Link>
+        ))}
+      </div>
       <div className="week" data-testid="week-strip">
         {week.map((day) => (
           <Link key={day} className={day === domain.today ? "is-today" : undefined} href={`/today?view=${view}&date=${day}`} aria-current={day === date ? "date" : undefined} aria-label={`${weekdayLetter(day)} ${monthDayNumber(day)}, ${friendlyDate(day, domain.today)}`}>
@@ -51,7 +59,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
           {dayItems.length === 0 ? <Empty title="Nothing on this day. Add what the family needs to remember." /> : (
             <div className="group">
               {date === domain.today ? <div className="now-mark"><span className="sr-only">Now</span><span /></div> : null}
-              {dayItems.map((item) => (
+              {dayItems.filter((item) => !who || item.memberIds.includes(who) || item.memberIds.length === 0).map((item) => (
                 <SwipeRow
                   key={`${item.eventId}-${item.originalStart ?? item.startDate}`}
                   testId={item.title === "Piano" ? "piano" : undefined}
@@ -61,6 +69,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
                     <>
                       {item.allDay ? <span data-testid="all-day-date">{friendlyDate(item.startDate ?? date, domain.today)}</span> : item.startsAt ? <ClientTime iso={item.startsAt} /> : null}
                       {item.location ? ` · ${item.location}` : ""}
+                      {item.memberIds[0] ? ` · ${domain.membersById.get(item.memberIds[0])?.display_name ?? ""}` : ""}
                     </>
                   }
                   leading={<span className="dot" data-member={domain.membersById.get(item.memberIds[0] ?? "")?.color_key ?? "seth"} />}
@@ -138,17 +147,35 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
         </section>
       ) : null}
       {view === "week" ? (
-        <section className="group">
-          {week.map((day) => (
-            <div key={day} className="group-row">
-              <div>
-                <strong>{friendlyDate(day, domain.today)}</strong>
-                {domain.occurrences.filter((item) => item.startDate === day || (item.startsAt && localDate(new Date(item.startsAt), ctx.household.time_zone) === day)).map((item) => (
-                  <p key={`${day}-${item.eventId}-${item.originalStart}`} className="meta">{item.title}</p>
-                ))}
+        <section>
+          {week.map((day) => {
+            const rows = domain.occurrences.filter((item) => {
+              const onDay = item.startDate === day || (item.startsAt && localDate(new Date(item.startsAt), ctx.household.time_zone) === day);
+              if (!onDay) return false;
+              if (who && item.memberIds.length && !item.memberIds.includes(who)) return false;
+              return true;
+            });
+            return (
+              <div key={day}>
+                <p className="day-head">{friendlyDate(day, domain.today)}</p>
+                <div className="group">
+                  {rows.length === 0 ? <p className="group-pad meta">Nothing scheduled.</p> : rows.map((item) => {
+                    const person = domain.membersById.get(item.memberIds[0] ?? "");
+                    return (
+                      <div key={`${day}-${item.eventId}`} className="group-row" data-occurrence={`${item.eventId}:${day}`}>
+                        <span className="time-col nums">{item.allDay ? "All day" : item.startsAt ? formatWallClock(item.startsAt, ctx.household.time_zone) : ""}</span>
+                        <span className="person-bar" data-member={person?.color_key ?? "seth"} />
+                        <div>
+                          <strong>{item.title}</strong>
+                          <p className="meta">{[person?.display_name, item.location].filter(Boolean).join(" · ") || "Household"}</p>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </section>
       ) : null}
       {view === "month" ? (

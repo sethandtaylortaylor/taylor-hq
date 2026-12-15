@@ -279,10 +279,19 @@ test("home empty state renders without an error", async ({ page }) => {
 test("the add menu opens each kind", async ({ page }) => {
   await page.goto("/");
   await page.getByTestId("quick-add").click();
-  for (const name of ["Event", "Bill", "Payment", "Deposit", "Task", "Grocery", "Note"]) {
-    await page.getByRole("group", { name: "Add menu" }).getByRole("button", { name, exact: true }).click();
+  const menu = page.getByRole("group", { name: "Add menu" });
+  for (const name of ["Event", "Bill", "Payment", "Deposit", "Task", "Grocery", "Meal", "Prayer", "Note"]) {
+    await expect(menu.getByRole("button", { name, exact: true })).toHaveCount(1);
+    await menu.getByRole("button", { name, exact: true }).click();
     await expect(page.getByTestId("add-panel")).toHaveText(name);
   }
+  await expect(page.getByRole("button", { name: "List item" })).toHaveCount(0);
+});
+
+test("week view does not repeat an event on the same day", async ({ page }) => {
+  await page.goto("/today?view=week");
+  const keys = await page.locator("[data-occurrence]").evaluateAll((els) => els.map((el) => el.getAttribute("data-occurrence")));
+  expect(new Set(keys).size).toBe(keys.length);
 });
 
 test("a meal can add ingredients to the grocery list", async ({ page }) => {

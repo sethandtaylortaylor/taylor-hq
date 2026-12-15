@@ -1,11 +1,22 @@
 import Link from "next/link";
+import { Cake, ChevronRight, Heart, ListChecks, ShoppingCart, Utensils } from "lucide-react";
 import { addAllowance } from "@/app/family/actions";
 import { retireMember, saveMemberDetails } from "@/app/setup/actions";
 import { requireContext } from "@/lib/session";
 import { loadDomain } from "@/lib/domain";
 import { Avatar, Empty } from "@/components/bits";
 import { ChoiceField, DateField, MoneyField } from "@/components/fields";
+import { ScreenHeader } from "@/components/screen-header";
 import { localDate } from "@/lib/time";
+
+function yearsOld(birthdate: string, today: string): string {
+  const born = new Date(`${birthdate}T12:00:00Z`);
+  const now = new Date(`${today}T12:00:00Z`);
+  let years = now.getUTCFullYear() - born.getUTCFullYear();
+  const before = now.getUTCMonth() < born.getUTCMonth() || (now.getUTCMonth() === born.getUTCMonth() && now.getUTCDate() < born.getUTCDate());
+  if (before) years -= 1;
+  return years === 1 ? "1 year" : `${years} years`;
+}
 
 export default async function FamilyPage() {
   const ctx = await requireContext();
@@ -14,27 +25,34 @@ export default async function FamilyPage() {
   const colors = ["seth", "taylor", "zayn", "judah", "maizy", "mclaren"].map((color) => ({ value: color, label: color.charAt(0).toUpperCase() + color.slice(1) }));
   return (
     <>
-      <h1>Family</h1>
-      <p className="subtitle">People, lists, meals, and prayer.</p>
+      <ScreenHeader eyebrow="Household" title="Family" />
       <div className="group">
-        <Link className="group-row" href="/family/meals"><div><strong>Meal plan</strong><p className="meta">Dinners and the grocery list</p></div></Link>
-        <Link className="group-row" href="/family/prayer"><div><strong>Prayer</strong><p className="meta">Requests and answered prayers</p></div></Link>
+        <Link className="group-row" href="/family/meals"><Utensils size={20} aria-hidden /><div><strong>Meal plan</strong><p className="meta">Dinners and the grocery list</p></div><ChevronRight size={18} aria-hidden /></Link>
+        <Link className="group-row" href="/family/prayer"><Heart size={20} aria-hidden /><div><strong>Prayer</strong><p className="meta">Requests and answered prayers</p></div><ChevronRight size={18} aria-hidden /></Link>
+        <Link className="group-row" href="/today"><ListChecks size={20} aria-hidden /><div><strong>Chores</strong><p className="meta">Whose turn it is this week</p></div><ChevronRight size={18} aria-hidden /></Link>
+        <Link className="group-row" href="#lists"><ShoppingCart size={20} aria-hidden /><div><strong>Lists</strong><p className="meta">{domain.lists.length} lists</p></div><ChevronRight size={18} aria-hidden /></Link>
+        <Link className="group-row" href="#members"><Cake size={20} aria-hidden /><div><strong>Birthdays</strong><p className="meta">People and ages</p></div><ChevronRight size={18} aria-hidden /></Link>
       </div>
-      <p className="group-label">Lists</p>
+      <p className="group-label" id="lists">Lists</p>
       {domain.lists.length === 0 ? <Empty title="Nothing on the list. Add what you need and it shows up for both of you." action={<Link className="primary tap" href="/family">Add from +</Link>} /> : (
         <div className="group">
-          {domain.lists.map((list) => (
-            <Link key={list.id} className="group-row" href={`/family/lists/${list.id}`}>
-              <span className="dot" data-member="taylor" />
-              <div>
-                <strong>{list.name}</strong>
-                {list.store_name ? <p className="meta">{list.store_name}</p> : null}
-              </div>
-            </Link>
-          ))}
+          {domain.lists.map((list) => {
+            const rows = domain.items.filter((item) => item.list_id === list.id);
+            const checked = rows.filter((item) => item.checked_at).length;
+            return (
+              <Link key={list.id} className="group-row" href={`/family/lists/${list.id}`}>
+                <span className="dot" data-member="taylor" />
+                <div>
+                  <strong>{list.name}</strong>
+                  <p className="meta">{rows.length} items · {checked} checked</p>
+                </div>
+                <ChevronRight size={18} aria-hidden />
+              </Link>
+            );
+          })}
         </div>
       )}
-      <p className="group-label">Members</p>
+      <p className="group-label" id="members">Members</p>
       <div className="group">
         {ctx.members.map((member) => (
           <div key={member.id}>
@@ -44,7 +62,7 @@ export default async function FamilyPage() {
               <Avatar name={member.display_name} color={member.color_key} size={36} />
               <div>
                 <strong>{member.display_name}</strong>
-                <p className="meta">{member.role === "child" ? "No login" : "Can sign in"}</p>
+                <p className="meta">{member.role === "child" ? "Child" : "Parent"}{member.birthdate ? ` · ${yearsOld(member.birthdate, today)}` : ""}</p>
               </div>
               </span>
             </summary>
