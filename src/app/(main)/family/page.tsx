@@ -7,6 +7,7 @@ import { loadDomain } from "@/lib/domain";
 import { Avatar, Empty } from "@/components/bits";
 import { ChoiceField, DateField, MoneyField } from "@/components/fields";
 import { ScreenHeader } from "@/components/screen-header";
+import { plural } from "@/lib/format";
 import { localDate } from "@/lib/time";
 
 function yearsOld(birthdate: string, today: string): string {
@@ -15,7 +16,7 @@ function yearsOld(birthdate: string, today: string): string {
   let years = now.getUTCFullYear() - born.getUTCFullYear();
   const before = now.getUTCMonth() < born.getUTCMonth() || (now.getUTCMonth() === born.getUTCMonth() && now.getUTCDate() < born.getUTCDate());
   if (before) years -= 1;
-  return years === 1 ? "1 year" : `${years} years`;
+  return plural(years, "year");
 }
 
 export default async function FamilyPage() {
@@ -30,7 +31,7 @@ export default async function FamilyPage() {
         <Link className="group-row" href="/family/meals"><Utensils size={20} aria-hidden /><div><strong>Meal plan</strong><p className="meta">Dinners and the grocery list</p></div><ChevronRight size={18} aria-hidden /></Link>
         <Link className="group-row" href="/family/prayer"><Heart size={20} aria-hidden /><div><strong>Prayer</strong><p className="meta">Requests and answered prayers</p></div><ChevronRight size={18} aria-hidden /></Link>
         <Link className="group-row" href="/today"><ListChecks size={20} aria-hidden /><div><strong>Chores</strong><p className="meta">Whose turn it is this week</p></div><ChevronRight size={18} aria-hidden /></Link>
-        <Link className="group-row" href="#lists"><ShoppingCart size={20} aria-hidden /><div><strong>Lists</strong><p className="meta">{domain.lists.length} lists</p></div><ChevronRight size={18} aria-hidden /></Link>
+        <Link className="group-row" href="#lists"><ShoppingCart size={20} aria-hidden /><div><strong>Lists</strong><p className="meta">{plural(domain.lists.length, "list")}</p></div><ChevronRight size={18} aria-hidden /></Link>
         <Link className="group-row" href="#members"><Cake size={20} aria-hidden /><div><strong>Birthdays</strong><p className="meta">People and ages</p></div><ChevronRight size={18} aria-hidden /></Link>
       </div>
       <p className="group-label" id="lists">Lists</p>
@@ -44,7 +45,7 @@ export default async function FamilyPage() {
                 <span className="dot" data-member="taylor" />
                 <div>
                   <strong>{list.name}</strong>
-                  <p className="meta">{rows.length} items · {checked} checked</p>
+                  <p className="meta">{plural(rows.length, "item")} · {checked} checked</p>
                 </div>
                 <ChevronRight size={18} aria-hidden />
               </Link>

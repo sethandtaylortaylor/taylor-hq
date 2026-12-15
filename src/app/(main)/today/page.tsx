@@ -28,7 +28,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
   return (
     <>
       <ScreenHeader eyebrow={view === "day" ? title.subtitle : "Calendar"} title={view === "day" ? title.title : "Today"} />
-      <div className="chip-row" role="group" aria-label="People">
+      <div className="chip-scroller" role="group" aria-label="People">
         <Link className={who ? "chip" : "chip on"} href={`/today?view=${view}&date=${date}`}>Everyone</Link>
         {ctx.members.map((member) => (
           <Link key={member.id} className={who === member.id ? "chip on" : "chip"} href={`/today?view=${view}&date=${date}&who=${member.id}`}>{member.display_name}</Link>
@@ -162,7 +162,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
                   {rows.length === 0 ? <p className="group-pad meta">Nothing scheduled.</p> : rows.map((item) => {
                     const person = domain.membersById.get(item.memberIds[0] ?? "");
                     return (
-                      <div key={`${day}-${item.eventId}`} className="group-row" data-occurrence={`${item.eventId}:${day}`}>
+                      <div key={`${day}-${item.eventId}`} className="group-row event-row" data-occurrence={`${item.eventId}:${day}`}>
                         <span className="time-col nums">{item.allDay ? "All day" : item.startsAt ? formatWallClock(item.startsAt, ctx.household.time_zone) : ""}</span>
                         <span className="person-bar" data-member={person?.color_key ?? "seth"} />
                         <div>

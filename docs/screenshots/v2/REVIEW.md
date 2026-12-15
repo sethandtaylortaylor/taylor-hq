@@ -28,7 +28,7 @@ The list name is a single field and the finish button is the only primary action
 
 ## home-empty
 
-The eyebrow is “Today at a glance” and the title “Welcome to Taylor HQ” uses the full width, balanced onto two lines, with the avatar on the eyebrow row. A full-width setup button sits above a three-row checklist. Each row has a title and a subtitle.
+The eyebrow is “Today at a glance” and the title “Welcome to Taylor HQ” uses the full width, with the avatar on the eyebrow row. The setup button centers its label. Each checklist row has an icon, a title, a subtitle, and a chevron, and opens that setup step.
 
 ## home
 
@@ -36,11 +36,11 @@ The date eyebrow and the Monday title are separate lines. Edit and the avatar si
 
 ## today-week
 
-Person chips wrap. The week strip and Day/Week/Month/Agenda sit under the title. Each day has a sticky header. Sunday service, Piano, and Practice each appear once, with a time, a color bar, a title, and a person or place. No two rows share an event and a date.
+Person chips stay on one scrolling row, so the week strip sits higher. Each day has a sticky header. A row is a fixed time column, a color bar, then the title and subtitle left-aligned. Sunday service, Piano, and Practice each appear once. No two rows share an event and a date.
 
 ## money-register
 
-The balance and the Cleared pill share one line. The forecast is a 2×2 grid inside that card. Deposit and Payment sit under it with icons. The register, with distinct payees, starts on the first screen. Further rows scroll under the tab bar; the page padding keeps the final row above the tab and the + button at the end of the list.
+The balance and the Cleared pill share one line. The forecast grid reads Lowest before payday, On payday, and Month end. Details is a link with a chevron and opens Coming up. Deposit and Payment sit under the card. The register starts on the first screen, and the page padding keeps the final row above the tab and the + button.
 
 ## money-bills
 
@@ -64,7 +64,7 @@ The bill sheet is a grabber, a title, chips for common bills, then name, amount,
 
 ## family
 
-The header is Household / Family. Meal plan, prayer, chores, lists, and birthdays are one inset group with icons and chevrons. Walmart’s subtitle is an item count, not a repeated title. Seth is a Parent with an age and a color. Invite-test duplicates are not in this shot.
+The header is Household / Family. Meal plan, prayer, chores, lists, and birthdays are one inset group with icons and chevrons. The lists subtitle is “1 list” when there is one. Walmart’s subtitle is an item count, not a repeated title. Seth is a Parent with an age and a color.
 
 ## chores
 

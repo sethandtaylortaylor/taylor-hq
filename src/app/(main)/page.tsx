@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Banknote, Calendar, ChevronRight, Receipt } from "lucide-react";
 import { saveCards, saveDinner } from "@/app/actions";
 import { HomeFrame } from "@/components/home-frame";
 import { TickCents } from "@/components/tick";
@@ -26,9 +27,9 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
       <HomeFrame eyebrow="Today at a glance" title="Welcome to Taylor HQ" showEdit={false}>
         <Link className="primary block" href="/setup">Set up Taylor HQ</Link>
         <div className="group checklist">
-          <Link className="group-row" href="/setup?step=pay"><div><strong>Add your paycheck</strong><p className="meta">So the forecast knows what is coming in</p></div></Link>
-          <Link className="group-row" href="/setup?step=bills"><div><strong>Add bills</strong><p className="meta">Rent, utilities, and what repeats</p></div></Link>
-          <Link className="group-row" href="/setup?step=rhythm"><div><strong>Add this week&apos;s events</strong><p className="meta">Church, school, and practice</p></div></Link>
+          <Link className="group-row" href="/setup?step=pay"><Banknote size={20} aria-hidden /><div><strong>Add your paycheck</strong><p className="meta">So the forecast knows what is coming in</p></div><ChevronRight size={18} aria-hidden /></Link>
+          <Link className="group-row" href="/setup?step=bills"><Receipt size={20} aria-hidden /><div><strong>Add bills</strong><p className="meta">Rent, utilities, and what repeats</p></div><ChevronRight size={18} aria-hidden /></Link>
+          <Link className="group-row" href="/setup?step=rhythm"><Calendar size={20} aria-hidden /><div><strong>Add this week&apos;s events</strong><p className="meta">Church, school, and practice</p></div><ChevronRight size={18} aria-hidden /></Link>
         </div>
       </HomeFrame>
     );

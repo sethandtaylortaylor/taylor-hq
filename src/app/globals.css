@@ -309,7 +309,10 @@ input[type="checkbox"], input[type="radio"] {
   flex: none;
 }
 textarea { min-height: 88px; resize: vertical; }
-.primary, .ghost {
+.primary, .ghost, a.primary, a.ghost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   min-height: 44px;
   border-radius: 12px;
   padding: 0 16px;
@@ -322,7 +325,21 @@ textarea { min-height: 88px; resize: vertical; }
 button:disabled { opacity: 0.55; }
 .ghost { background: var(--sunk); color: var(--ink); }
 .chip-row { display: flex; flex-wrap: wrap; gap: 8px; }
-.chip {
+.chip-scroller {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  margin-bottom: 8px;
+  mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 28px), transparent);
+}
+.chip-scroller::-webkit-scrollbar { display: none; }
+.chip-scroller .chip { flex: none; }
+.chip, a.chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   min-height: 44px;
   border-radius: 12px;
   padding: 0 14px;
@@ -491,7 +508,22 @@ button:disabled { opacity: 0.55; }
 .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 16px; margin-top: 12px; }
 .stat-grid p { margin: 0; }
 .stat-grid strong { display: block; font-size: 15px; line-height: 20px; }
-.primary.block { display: flex; width: 100%; justify-content: center; margin-bottom: 16px; }
+.primary.block { display: flex; width: 100%; align-items: center; justify-content: center; margin-bottom: 16px; }
+.event-row { grid-template-columns: 72px 4px minmax(0, 1fr); justify-items: start; text-align: left; }
+.event-row .time-col { width: 72px; }
+.event-row .person-bar { justify-self: center; }
+.event-row > div { min-width: 0; text-align: left; }
+.details-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 2px;
+  min-height: 44px;
+  padding: 0;
+  color: var(--accent);
+  font-weight: 600;
+  font-size: 15px;
+}
 .day-head { position: sticky; top: 0; z-index: 2; margin: 16px 0 8px; padding: 8px 0; background: var(--bg-solid); font-size: 13px; line-height: 18px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink-3); }
 .time-col { width: 72px; font-size: 13px; line-height: 18px; color: var(--ink-2); }
 .person-bar { width: 4px; align-self: stretch; min-height: 36px; border-radius: 999px; background: var(--accent); }
