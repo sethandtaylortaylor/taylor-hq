@@ -78,12 +78,14 @@ export async function saveEntry(formData: FormData) {
   const category = String(formData.get("category") ?? "");
   const custom = String(formData.get("custom_category") ?? "");
   const categoryName = category === "custom" ? custom : category;
+  const assignedCategory = await categoryId(ctx.household.id,categoryName);
+  if(categoryName.trim() && !assignedCategory) redirect("/money?error=Category%20unavailable.%20Payment%20not%20saved");
   const row = {
     occurred_on: date.data,
     amount_cents: direction === "deposit" ? cents : -cents,
     payee: payee.data,
     note: String(formData.get("note") ?? "").slice(0, 500) || null,
-    category_id: await categoryId(ctx.household.id, categoryName),
+    category_id: assignedCategory,
     member_id: memberId,
   };
   const id = String(formData.get("id") ?? "");
@@ -245,6 +247,12 @@ export async function saveFuturePaycheck(formData: FormData) {
   if (cents == null || cents <= 0) redirect("/money?error=Add%20an%20amount%20and%20a%20date");
   const person = String(formData.get("person") ?? "");
   const earner = ctx.members.some((member) => member.id === person) ? person : null;
+  if(date<=localDate(new Date(),ctx.household.time_zone)) {
+    formData.set("direction","deposit");
+    formData.set("payee",name);
+    await saveEntry(formData);
+    redirect("/money");
+  }
   const { data: source, error } = await supabase
     .from("income_sources")
     .insert({
@@ -268,6 +276,7 @@ export async function saveFuturePaycheck(formData: FormData) {
   });
   if (payError) redirect("/money?error=Couldn't%20save%20that%20paycheck");
   refresh();
+  redirect("/money?view=paychecks");
 }
 
 export async function addBill(formData: FormData) {

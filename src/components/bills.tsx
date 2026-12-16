@@ -55,7 +55,7 @@ export function BillsSection({ bills, today }: { bills: BillItem[]; today: strin
       <p className="group-label">Bills</p>
       <p><button className="primary" type="button" onClick={() => open(null)}>+ Add bill</button></p>
       {bills.length === 0 ? (
-        <Empty title="No bills yet." action={<button className="primary tap" type="button" onClick={() => open(null)}>+ Add bill</button>} />
+        <Empty title="No bills yet." />
       ) : (
         <div className="group">
           {bills.map((bill) => (
@@ -93,7 +93,10 @@ function BillForm({ bill, today }: { bill: BillItem | null; today: string }) {
           <button key={chip} className={name === chip ? "chip on" : "chip"} type="button" onClick={() => setName(chip)}>{chip}</button>
         ))}
       </div>
-      <form action={bill ? saveBillEdit : addBill}>
+      <form action={async data=>{
+        if(bill) await saveBillEdit(data); else await addBill(data);
+        document.getElementById("bill-sheet")?.hidePopover();
+      }}>
         {bill ? <input type="hidden" name="bill_id" value={bill.billId} /> : null}
         {bill ? <input type="hidden" name="payment_id" value={bill.paymentId} /> : null}
         <label className="field">

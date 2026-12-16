@@ -43,6 +43,7 @@ test("money shortfall and paying a bill survive refresh", async ({ page }) => {
 test("quick add parses Tuesday practice for Judah", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Quick add" }).click();
+  await page.getByRole("button",{name:"Type it",exact:true}).click();
   await page.getByLabel("Quick add text").fill("Tue 5:30 practice @Judah");
   await page.getByRole("button", { name: "Add", exact: true }).click();
   await page.waitForURL(/\/today/);
@@ -228,6 +229,7 @@ test("marking a bill paid adds a register payment and unchecking removes it", as
 test("quick add previews a deposit and a payment", async ({ page }) => {
   await page.goto("/");
   await page.getByTestId("quick-add").click();
+  await page.getByRole("button",{name:"Type it",exact:true}).click();
   await page.getByLabel("Quick add text").fill("deposit 200");
   await expect(page.getByTestId("quick-preview")).toContainText("Deposit");
   await expect(page.getByTestId("quick-preview")).toContainText("$200");
@@ -284,6 +286,7 @@ test("the add menu opens each kind", async ({ page }) => {
     await expect(menu.getByRole("button", { name, exact: true })).toHaveCount(1);
     await menu.getByRole("button", { name, exact: true }).click();
     await expect(page.getByTestId("add-panel")).toHaveText(name);
+    await page.getByLabel("Back to choices").click();
   }
   await expect(page.getByRole("button", { name: "List item" })).toHaveCount(0);
 });
@@ -296,6 +299,7 @@ test("week view does not repeat an event on the same day", async ({ page }) => {
 
 test("a meal can add ingredients to the grocery list", async ({ page }) => {
   await page.goto("/family/meals");
+  await page.getByLabel("Plan a meal").click();
   const ingredient = `Masa ${Date.now()}`;
   await page.getByLabel("Meal title").fill("Tuesday tacos");
   await page.getByRole("textbox", { name: "Ingredients" }).fill(ingredient);

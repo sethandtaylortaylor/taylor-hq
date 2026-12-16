@@ -31,6 +31,7 @@ test("a new household can set up pay, bills, events, and a rotating chore", asyn
   await page.getByLabel("Paycheck 1 amount").fill("2000");
   await page.getByRole("group", { name: "Paycheck 1 schedule" }).getByRole("button", { name: "Every 2 weeks" }).click();
   await page.getByLabel("Paycheck 1 next payday").fill(payday);
+  await page.getByText("+ Add another paycheck").click();
   await page.getByLabel("Paycheck 2 name").fill("Blake payday");
   await page.getByLabel("Paycheck 2 amount").fill("1000");
   await page.getByRole("group", { name: "Paycheck 2 schedule" }).getByRole("button", { name: "Every 2 weeks" }).click();
@@ -40,9 +41,11 @@ test("a new household can set up pay, bills, events, and a rotating chore", asyn
   await page.getByLabel("Bill 1 name").fill("Rent");
   await page.getByLabel("Bill 1 amount").fill("1200");
   await page.getByLabel("Bill 1 due").fill(rentDue);
+  await page.getByText("+ Add another bill").click();
   await page.getByLabel("Bill 2 name").fill("Electric");
   await page.getByLabel("Bill 2 amount").fill("80");
   await page.getByLabel("Bill 2 due").fill(electricDue);
+  await page.getByText("+ Add another bill").click();
   await page.getByLabel("Bill 3 name").fill("Water");
   await page.getByLabel("Bill 3 amount").fill("45");
   await page.getByLabel("Bill 3 due").fill(waterDue);
@@ -50,6 +53,7 @@ test("a new household can set up pay, bills, events, and a rotating chore", asyn
   await page.waitForURL(/step=rhythm/);
   await page.getByLabel("Event 1 title").fill("School pickup");
   await page.getByRole("group", { name: "Event 1 day" }).getByRole("button", { name: "Monday" }).click();
+  await page.getByText("+ Add another weekly event").click();
   await page.getByLabel("Event 2 title").fill("Soccer practice");
   await page.getByRole("group", { name: "Event 2 day" }).getByRole("button", { name: "Tuesday" }).click();
   await page.getByRole("button", { name: "Save the week" }).click();

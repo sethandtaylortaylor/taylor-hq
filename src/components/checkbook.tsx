@@ -2,13 +2,11 @@
 
 import { ArrowDownLeft, ArrowUpRight } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { deleteEntry, saveEntry, toggleCleared, unpayBill } from "@/app/money/actions";
-import { ChoiceField, DateField, MoneyField } from "@/components/fields";
+import { deleteEntry, toggleCleared, unpayBill } from "@/app/money/actions";
+import { EntryForm } from "./entry-form";
 import { SwipeRow } from "@/components/swipe-row";
 import { monthMovement } from "@/lib/forecast";
 import { formatCents, friendlyDate } from "@/lib/format";
-
-const PRESETS = ["Groceries", "Gas", "Rent", "Utilities", "Dining", "Kids", "Giving", "Other"];
 
 export type BookEntry = {
   id: string;
@@ -111,8 +109,7 @@ export function Checkbook({
                     amount: (Math.abs(entry.amountCents) / 100).toFixed(2),
                     payee: entry.payee,
                     date: entry.date,
-                    category: !entry.category || PRESETS.includes(entry.category) ? entry.category : "custom",
-                    custom: !entry.category || PRESETS.includes(entry.category) ? "" : entry.category,
+                    category:entry.category, custom:"",
                     note: entry.note,
                     memberId: entry.memberId,
                     link: entry.link,
@@ -149,39 +146,12 @@ export function Checkbook({
           </section>
         );
       })}
-      <div ref={sheet} popover="auto" className="sheet">
+      <div ref={sheet} popover="auto" className="sheet" onToggle={e=>{if(e.newState==="closed")setDraft(null)}}>
         {draft ? (
           <>
             <p className="eyebrow">{draft.id ? "Edit" : draft.direction === "deposit" ? "Deposit" : "Payment"}</p>
-            <form action={saveEntry} key={`${draft.id}:${draft.direction}:${draft.payee}`}>
-              <input type="hidden" name="id" value={draft.id} />
-              <input type="hidden" name="direction" value={draft.direction} />
-              <MoneyField name="amount" label="Amount" defaultValue={draft.amount} required big />
-              <label className="field">
-                <span>{draft.direction === "deposit" ? "Description" : "Payee"}</span>
-                <input name="payee" required defaultValue={draft.payee} aria-label="Description" />
-              </label>
-              <DateField name="date" label="Entry date" defaultValue={draft.date} today={today} required />
-              <ChoiceField
-                name="category"
-                label="Category"
-                defaultValue={draft.category}
-                onValue={(value) => setDraft({ ...draft, category: value })}
-                options={[{ value: "", label: "None" }, ...PRESETS.map((name) => ({ value: name, label: name })), { value: "custom", label: "Custom" }]}
-              />
-              {draft.category === "custom" ? (
-                <label className="field"><span>Custom category</span><input name="custom_category" defaultValue={draft.custom} aria-label="Custom category" /></label>
-              ) : null}
-              <ChoiceField
-                name="person"
-                label="Person"
-                defaultValue={draft.memberId}
-                options={[{ value: "", label: "Anyone" }, ...members.map((member) => ({ value: member.id, label: member.display_name }))]}
-              />
-              <label className="field"><span>Note</span><textarea name="note" defaultValue={draft.note} aria-label="Note" /></label>
-              {draft.link ? <p className="meta">This {draft.link.toLowerCase()} entry can change here. The original amount stays as it was.</p> : null}
-              <button className="primary" type="submit">{draft.id ? "Save entry" : draft.direction === "deposit" ? "Save deposit" : "Save payment"}</button>
-            </form>
+            <EntryForm key={sheetToken} entry={draft} direction={draft.direction} today={today} members={members}
+              close={()=>{sheet.current?.hidePopover();setDraft(null)}}/>
           </>
         ) : null}
       </div>

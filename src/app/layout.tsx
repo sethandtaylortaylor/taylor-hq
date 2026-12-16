@@ -1,9 +1,11 @@
+import "@fontsource-variable/newsreader/index.css";
 import type { Metadata, Viewport } from "next";
 import "@fontsource/inter/latin-400.css";
 import "@fontsource/inter/latin-600.css";
 import "@fontsource/inter/latin-700.css";
 import { OfflineBanner, RegisterServiceWorker } from "@/components/offline";
 import "./globals.css";
+import "./studio.css";
 
 export const metadata: Metadata = {
   title: "Taylor HQ",
@@ -18,8 +20,8 @@ export const viewport: Viewport = {
   initialScale: 1,
   viewportFit: "cover",
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#F4F0E8" },
-    { media: "(prefers-color-scheme: dark)", color: "#1C1A17" },
+    { media: "(prefers-color-scheme: light)", color: "#F6F5F1" },
+    { media: "(prefers-color-scheme: dark)", color: "#101522" },
   ],
 };
 

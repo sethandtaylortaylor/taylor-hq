@@ -15,7 +15,7 @@ export function nextWeekday(today: string, weekday: number): string {
   return addDaysYmd(today, delta);
 }
 
-export type PaySchedule = "weekly" | "biweekly" | "twice" | "monthly";
+export type PaySchedule = "once" | "weekly" | "biweekly" | "twice" | "monthly";
 
 export function billRrule(repeat: string): string | null {
   if (repeat === "weekly") return "FREQ=WEEKLY";
@@ -37,6 +37,7 @@ export function repeatFromRrule(rrule: string | null | undefined): string {
 }
 
 export function scheduleRrule(schedule: PaySchedule): string {
+  if (schedule === "once") return "FREQ=ONCE";
   if (schedule === "weekly") return "FREQ=WEEKLY";
   if (schedule === "biweekly") return "FREQ=WEEKLY;INTERVAL=2";
   if (schedule === "twice") return "FREQ=MONTHLY;BYMONTHDAY=1,15";
@@ -67,6 +68,7 @@ export function stepPayDate(date: string, rrule: string): string | null {
 }
 
 export function expandPayDates(start: string, schedule: PaySchedule, count = 8): string[] {
+  if(schedule === "once") return [start];
   const dates = [start];
   let cursor = start;
   for (let index = 1; index < count; index += 1) {

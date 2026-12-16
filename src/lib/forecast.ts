@@ -77,7 +77,7 @@ export function upcomingPaychecks(sources: PaySource[], stored: StoredPaycheck[]
     const byDate = new Map(rows.map((row) => [row.date, row]));
     if (source.rrule === "FREQ=ONCE") {
       for (const row of rows) {
-        if (row.status === "expected" && row.date > from && row.date <= until) {
+        if (row.status === "expected" && row.date <= until) {
           result.push(toUpcoming(source, row.date, row.amountCents, row.id, true));
         }
       }

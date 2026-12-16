@@ -89,6 +89,9 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
     status: row.status as StoredPaycheck["status"],
   }));
   const upcoming = upcomingPaychecks(sources, stored, domain.today, forecastHorizon(domain.today, 8));
+  // A one-time payment may be scheduled beyond the rolling forecast window.
+  const distant = upcomingPaychecks(sources.filter(s => s.rrule==="FREQ=ONCE"), stored, domain.today, "9999-12-31")
+    .filter(item => item.date > forecastHorizon(domain.today,8));
   const futureDeposits = book.filter((entry) => entry.date > domain.today && entry.amountCents > 0 && entry.link !== "Paycheck").map((entry) => ({
     id: entry.id,
     date: entry.date,
@@ -126,7 +129,7 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
       </nav>
       {view === "register" && (account ? (
         <article className="card hero balance-card">
-          <div className="balance-line">
+          <p className="eyebrow">Checking balance</p><div className="balance-line">
             <TickCents cents={balances.currentCents} testId="balance-current" />
             <span className="pill-stat nums" data-testid="balance-cleared">Cleared {formatCents(balances.clearedCents)}</span>
           </div>
@@ -185,7 +188,7 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
         </section>
       ) : null}
       </>}
-      {view === "paychecks" ? <PaycheckList items={upcoming} deposits={futureDeposits} today={domain.today} members={ctx.members.map((member) => ({ id: member.id, display_name: member.display_name }))} /> : null}
+      {view === "paychecks" ? <PaycheckList items={[...upcoming,...distant]} deposits={futureDeposits} today={domain.today} members={ctx.members.map((member) => ({ id: member.id, display_name: member.display_name }))} /> : null}
       {view === "bills" ? <BillsSection
         today={domain.today}
         bills={domain.payments.map((payment): BillItem => {

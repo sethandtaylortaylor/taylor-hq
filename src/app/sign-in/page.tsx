@@ -7,7 +7,7 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
     <main className="auth">
       <p className="brand">Taylor HQ</p>
       <h1>Welcome home</h1>
-      <p className="muted">Sign in with your email and password. A passkey can come after that.</p>
+      <p className="muted">Your family calendar, finances and everyday plans.</p>
       <SignInForm notice={notice} />
     </main>
   );

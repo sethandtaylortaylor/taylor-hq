@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireContext } from "@/lib/session";
 import { createClient as createServer } from "@/lib/supabase/server";
+import { saveEntry } from "@/app/money/actions";
 import { billRrule, expandPayDates, nextWeekday, scheduleRrule, type PaySchedule } from "@/lib/schedule";
 import { localDate } from "@/lib/time";
 
@@ -68,16 +69,26 @@ export async function saveSetupPay(formData: FormData) {
       if (error) redirect("/setup?step=pay&error=Couldn't%20save%20the%20starting%20balance");
     }
   }
-  for (const slot of ["a", "b"]) {
+  for (const slot of new Set(formData.getAll("pay_slot").map(String))) {
     const name = String(formData.get(`name_${slot}`) ?? "").trim();
     const dollars = String(formData.get(`amount_${slot}`) ?? "").trim();
     const schedule = String(formData.get(`schedule_${slot}`) ?? "") as PaySchedule;
     const start = String(formData.get(`next_${slot}`) ?? "");
     if (!name || !dollars || !/^\d{4}-\d{2}-\d{2}$/.test(start)) continue;
-    if (!["weekly", "biweekly", "twice", "monthly"].includes(schedule)) continue;
+    if (!["once","weekly", "biweekly", "twice", "monthly"].includes(schedule)) continue;
     const amount = Math.round(Number(dollars) * 100);
     if (!Number.isFinite(amount) || amount < 0) continue;
     const earner = String(formData.get(`earner_${slot}`) ?? "") || null;
+    if(schedule==="once" && start<=localDate(new Date(),ctx.household.time_zone)) {
+      const entry = new FormData();
+      entry.set("direction","deposit");
+      entry.set("payee",name);
+      entry.set("date",start);
+      entry.set("amount",dollars);
+      entry.set("person",earner ?? "");
+      await saveEntry(entry);
+      continue;
+    }
     const { data: source, error } = await supabase
       .from("income_sources")
       .insert({
@@ -105,6 +116,7 @@ export async function saveSetupPay(formData: FormData) {
   }
   revalidatePath("/money");
   revalidatePath("/");
+  if(formData.has("standalone")) redirect("/money?view=paychecks");
   redirect(nextStep("pay"));
 }
 
@@ -116,15 +128,14 @@ export async function saveSetupBills(formData: FormData) {
   const dues = formData.getAll("bill_due").map(String);
   const repeats = formData.getAll("bill_repeat").map(String);
   const autopays = new Set(formData.getAll("bill_autopay").map(String));
+  const newBills = [];
   for (const [index, raw] of names.entries()) {
     const name = raw.trim();
     const due = dues[index] ?? "";
     if (!name || !/^\d{4}-\d{2}-\d{2}$/.test(due)) continue;
     const amount = Math.round(Number(amounts[index] || "0") * 100);
     const repeat = billRrule(repeats[index] || "monthly");
-    const { data: bill, error } = await supabase
-      .from("bills")
-      .insert({
+    newBills.push({
         household_id: ctx.household.id,
         name: name.slice(0, 80),
         amount_cents: amount,
@@ -134,17 +145,16 @@ export async function saveSetupBills(formData: FormData) {
         is_subscription: /sub/i.test(name),
         visibility: "household",
         owner_member_id: ctx.member.id,
-      })
-      .select("id")
-      .single();
-    if (error || !bill) redirect("/setup?step=bills&error=Couldn't%20save%20a%20bill");
-    await supabase.from("bill_payments").insert({
-      bill_id: bill.id,
-      household_id: ctx.household.id,
-      due_date: due,
-      amount_cents: amount,
-      status: "unpaid",
     });
+  }
+  if(newBills.length){
+    const {data:created,error} = await supabase.from("bills").insert(newBills).select("id,next_due_date,amount_cents");
+    if(error || !created?.length) redirect("/setup?step=bills&error=Could%20not%20save%20bills");
+    const {error:paymentError}=await supabase.from("bill_payments").insert(created.map(bill=>({
+      household_id:ctx.household.id,bill_id:bill.id,due_date:bill.next_due_date,
+      amount_cents:bill.amount_cents,status:"unpaid",
+    })));
+    if(paymentError) redirect("/setup?step=bills&error=Bills%20saved%20but%20payments%20failed.%20Do%20not%20resubmit.");
   }
   revalidatePath("/money");
   redirect(nextStep("bills"));
@@ -186,7 +196,10 @@ export async function saveSetupRhythm(formData: FormData) {
       .select("id")
       .single();
     if (error || !event) redirect("/setup?step=rhythm&error=Couldn't%20save%20an%20event");
-    if (people[index]) await supabase.from("event_members").insert({ event_id: event.id, member_id: people[index] });
+    if (people[index]) {
+      const {error:assignError}=await supabase.from("event_members").insert({event_id:event.id,member_id:people[index]});
+      if(assignError)redirect("/setup?step=rhythm&error=Event%20saved%20but%20assignment%20failed");
+    }
   }
   revalidatePath("/today");
   redirect(nextStep("rhythm"));
@@ -195,9 +208,11 @@ export async function saveSetupRhythm(formData: FormData) {
 export async function saveSetupChores(formData: FormData) {
   const ctx = await requireContext();
   const supabase = await createServer();
-  const title = String(formData.get("chore_title") ?? "").trim();
-  const kids = formData.getAll("chore_kid").map(String).filter(Boolean);
-  if (title && kids.length) {
+  const dates = formData.getAll("chore_due").map(String);
+  for (const [index, raw] of formData.getAll("chore_title").entries()) {
+    const title = String(raw).trim();
+    if (!title) continue;
+    const kids = formData.getAll("chore_kid_"+index).map(String).filter(id=>ctx.members.some(m=>m.id===id));
     const today = localDate(new Date(), ctx.household.time_zone);
     const { data: task, error } = await supabase
       .from("tasks")
@@ -205,7 +220,7 @@ export async function saveSetupChores(formData: FormData) {
         household_id: ctx.household.id,
         title: title.slice(0, 200),
         is_chore: true,
-        due_date: today,
+        due_date: dates[index] || today,
         rrule: "FREQ=WEEKLY",
         recurrence_mode: "fixed_schedule",
         category: "cleaning",
@@ -215,9 +230,14 @@ export async function saveSetupChores(formData: FormData) {
       .select("id")
       .single();
     if (error || !task) redirect("/setup?step=chores&error=Couldn't%20save%20the%20chore");
-    await supabase.from("task_assignees").insert(kids.map((member_id) => ({ task_id: task.id, member_id })));
+    if(kids.length) {
+      const {error:assignError}=await supabase.from("task_assignees").insert(kids.map(member_id=>({task_id:task.id,member_id})));
+      if(assignError)redirect("/today?error=Chore%20saved%20but%20assignment%20failed");
+    }
   }
   revalidatePath("/today");
+  revalidatePath("/");
+  if(formData.has("quick")) redirect("/today?date="+dates[0]);
   redirect(nextStep("chores"));
 }
 

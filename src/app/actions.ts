@@ -381,7 +381,7 @@ export async function quickAdd(formData: FormData) {
   revalidatePath("/money");
   revalidatePath("/family");
   const money = parsed.kind === "bill" || parsed.kind === "deposit" || parsed.kind === "payment";
-  redirect(parsed.kind === "event" || parsed.kind === "task" ? "/today" : money ? "/money" : parsed.kind === "note" ? "/family/inbox" : "/family");
+  redirect(parsed.kind === "event" || parsed.kind === "task" ? "/today" : money ? "/money" : parsed.kind === "note" ? "/family/inbox" : "/family/lists");
 }
 
 export async function saveEvent(formData: FormData) {
@@ -397,7 +397,7 @@ export async function saveEvent(formData: FormData) {
   const scope = String(formData.get("scope") ?? "series");
   const eventId = String(formData.get("event_id") ?? "");
   const original = String(formData.get("original_start") ?? "");
-  const memberIds = formData.getAll("member").map(String);
+  const memberIds = formData.getAll("member").map(String).filter(id => ctx.members.some(m=>m.id===id));
   const repeatMap: Record<string, string | null> = {
     none: null,
     daily: "FREQ=DAILY",

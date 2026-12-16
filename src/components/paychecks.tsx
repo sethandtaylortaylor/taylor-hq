@@ -20,6 +20,10 @@ export function PaycheckList({
 }) {
   return (
     <div id="paychecks">
+      <div className="pair">
+        <button className="primary" type="button" popoverTarget="future-pay">+ One-time pay</button>
+        <a className="ghost tap" href="/setup?step=pay&return=money">Recurring pay</a>
+      </div>
       <p className="group-label">Paychecks</p>
       {items.length === 0 && deposits.length === 0 ? <p className="meta">No paychecks in the next eight weeks.</p> : (
         <div className="group">
@@ -29,7 +33,7 @@ export function PaycheckList({
                 <span className="group-row">
                   <div>
                     <strong>{item.name}</strong>
-                    <p className="meta">{weekdayDate(item.date)}{item.who ? ` · ${item.who}` : ""}</p>
+                    <p className="meta">{weekdayDate(item.date)}{item.oneOff ? " · One time" : ""}{item.who ? ` · ${item.who}` : ""}</p>
                   </div>
                   <span className="trail nums money-in">{formatCents(item.amountCents)}</span>
                 </span>
@@ -41,7 +45,7 @@ export function PaycheckList({
                   <input type="hidden" name="original_date" value={item.date} />
                   <MoneyField name="amount" label={`${item.name} amount`} defaultValue={(item.amountCents / 100).toFixed(2)} required />
                   <DateField name="date" label={`${item.name} date`} defaultValue={item.date} today={today} required />
-                  <ChoiceField name="scope" label={`${item.name} scope`} defaultValue="one" options={[{ value: "one", label: "This one" }, { value: "future", label: "All future" }]} />
+                  {item.oneOff ? <input type="hidden" name="scope" value="one"/> : <ChoiceField name="scope" label={`${item.name} scope`} defaultValue="one" options={[{ value: "one", label: "This one" }, { value: "future", label: "All future" }]} />}
                   <button className="primary" type="submit">Save {item.name}</button>
                 </form>
                 <form action={skipPaycheck}>
@@ -77,15 +81,15 @@ export function PaycheckList({
           ))}
         </div>
       )}
-      <p><button className="primary" type="button" popoverTarget="future-pay">+ Future paycheck</button></p>
+
       <div id="future-pay" popover="auto" className="sheet">
-        <p className="eyebrow">Future paycheck</p>
+        <p className="eyebrow">One-time paycheck</p><p className="meta">Today or earlier goes straight into checking. Future pay waits for your confirmation.</p>
         <form action={saveFuturePaycheck}>
           <label className="field"><span>Name</span><input name="name" required placeholder="Bonus" aria-label="Future paycheck name" /></label>
           <MoneyField name="amount" label="Future paycheck amount" required />
-          <DateField name="date" label="Future paycheck date" today={today} required />
+          <DateField name="date" label="Future paycheck date" defaultValue={today} today={today} required />
           <ChoiceField name="person" label="Future paycheck person" defaultValue="" options={[{ value: "", label: "Household" }, ...members.map((member) => ({ value: member.id, label: member.display_name }))]} />
-          <button className="primary" type="submit">Save future paycheck</button>
+          <button className="primary" type="submit">Save paycheck</button>
         </form>
       </div>
     </div>
