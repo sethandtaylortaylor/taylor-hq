@@ -25,7 +25,7 @@ test("hiding a card persists after refresh", async ({ page }) => {
 });
 
 test("money shortfall and paying a bill survive refresh", async ({ page }) => {
-  await page.goto("/money");
+  await page.goto("/money?view=budget");
   await expect(page.getByTestId("shortfall")).toContainText("−$47");
   await expect(page.getByTestId("left-to-spend").first()).toBeVisible();
   await page.getByRole("link", { name: "Bills" }).click();
@@ -57,9 +57,9 @@ test("list syncs between two signed-in sessions", async ({ browser }) => {
   const taylorPage = await taylor.newPage();
   const { signIn } = await import("./account");
   await signIn(taylorPage, "taylor@example.test");
-  await sethPage.goto("/family");
+  await sethPage.goto("/family/lists");
   await sethPage.getByRole("link", { name: /Walmart/ }).click();
-  await taylorPage.goto("/family");
+  await taylorPage.goto("/family/lists");
   await taylorPage.getByRole("link", { name: /Walmart/ }).click();
   await expect(sethPage.locator("html")).toHaveAttribute("data-list-sync", "subscribed", { timeout: 8000 });
   await expect(taylorPage.locator("html")).toHaveAttribute("data-list-sync", "subscribed", { timeout: 8000 });
@@ -82,7 +82,7 @@ test("list syncs between two signed-in sessions", async ({ browser }) => {
 });
 
 test("shopping mode and usually buy", async ({ page }) => {
-  await page.goto("/family");
+  await page.goto("/family/lists");
   await page.getByRole("link", { name: /Walmart/ }).click();
   await page.getByRole("link", { name: "Shopping mode" }).click();
   const box = page.getByRole("button", { name: "Check Milk" });
@@ -130,7 +130,7 @@ test("manifest and service worker are installable", async ({ page }) => {
 });
 
 test("offline banner and a failed write rolls back", async ({ page }) => {
-  await page.goto("/family");
+  await page.goto("/family/lists");
   await page.getByRole("link", { name: /Walmart/ }).click();
   await page.context().setOffline(true);
   await expect(page.getByTestId("offline-banner")).toBeVisible();
@@ -203,8 +203,8 @@ test("dates are friendly and edit controls stay tucked away", async ({ page }) =
 
 test("opening a row can delete an event", async ({ page }) => {
   await page.goto("/today");
-  const summary = page.locator("summary", { hasText: /^Edit / }).first();
-  const title = ((await summary.innerText()) ?? "").replace(/^Edit\s+/, "").trim();
+  const summary = page.locator(".swipe .row-open").first();
+  const title = (await summary.locator("strong").innerText()).trim();
   await summary.click();
   await page.getByRole("button", { name: `Delete ${title}` }).click();
   await expect(page.getByRole("button", { name: title, exact: true })).toHaveCount(0);
@@ -301,7 +301,7 @@ test("a meal can add ingredients to the grocery list", async ({ page }) => {
   await page.getByRole("textbox", { name: "Ingredients" }).fill(ingredient);
   await page.getByRole("checkbox", { name: "Add ingredients to the grocery list" }).check();
   await page.getByRole("button", { name: "Save meal" }).click();
-  await page.goto("/family");
+  await page.goto("/family/lists");
   await page.getByRole("link", { name: /Walmart/ }).click();
   await expect(page.getByText(ingredient)).toBeVisible();
 });

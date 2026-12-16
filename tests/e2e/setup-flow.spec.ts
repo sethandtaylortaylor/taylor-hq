@@ -64,8 +64,9 @@ test("a new household can set up pay, bills, events, and a rotating chore", asyn
   await page.waitForURL("http://localhost:3000/");
   const left = formatCents(-(120000 + 8000 + 4500));
   await expect(page.getByTestId("left-to-spend")).toContainText(left);
+  await page.getByText("Payday breakdown").click();
   await expect(page.getByText(friendlyPayday(payday)).first()).toBeVisible();
-  await page.goto("/money");
+  await page.goto("/money?view=budget");
   await expect(page.getByTestId("left-to-spend")).toContainText(left);
   await expect(page.getByTestId("shortfall")).toContainText("$3,000");
   await page.getByRole("link", { name: "Paychecks" }).click();
@@ -135,15 +136,17 @@ test("detail sheets edit and delete a bill, paycheck, chore, event, and member",
 
   const pianoDay = nextWeekday(today, 0);
   await page.goto(`/today?date=${pianoDay}`);
-  const piano = await openDetails("Edit Piano");
+  await page.getByTestId("piano").locator(".row-open").click();
+  const piano = page.locator(".sheet:popover-open");
   await piano.getByRole("group", { name: "Delete Piano scope" }).getByRole("button", { name: "This one" }).click();
   await piano.getByRole("button", { name: "Delete Piano" }).click();
   await page.goto("/today?view=agenda");
   await expect(page.getByText("Piano").first()).toBeVisible();
   const nextPiano = addDaysYmd(pianoDay, 7);
   await page.goto(`/today?date=${nextPiano}`);
-  const pianoSeries = await openDetails("Edit Piano");
-  await pianoSeries.getByRole("group", { name: "Delete Piano scope" }).getByRole("button", { name: "All future" }).click();
+  await page.getByTestId("piano").locator(".row-open").click();
+  const pianoSeries = page.locator(".sheet:popover-open");
+  await pianoSeries.getByRole("group", { name: "Delete Piano scope" }).getByRole("button", { name: "Entire series" }).click();
   await pianoSeries.getByRole("button", { name: "Delete Piano" }).click();
   await expect(page.getByText("Piano")).toHaveCount(0);
 

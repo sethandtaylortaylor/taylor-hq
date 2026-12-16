@@ -14,7 +14,7 @@ export default async function ListPage({ params, searchParams }: { params: Promi
       <>
         <h1>List</h1>
         <p data-testid="empty">That list is not here.</p>
-        <Link href="/family">Back to family</Link>
+        <Link href="/family/lists">Back to lists</Link>
       </>
     );
   }
@@ -33,7 +33,7 @@ export default async function ListPage({ params, searchParams }: { params: Promi
         people={ctx.members.map((member) => ({ id: member.id, display_name: member.display_name }))}
         suggestions={suggestions.map((item) => ({ display_name: item.display_name, aisle: item.aisle }))}
       />
-      <p><Link href="/family">Back</Link></p>
+      <p><Link href="/family/lists">Back</Link></p>
     </>
   );
 }

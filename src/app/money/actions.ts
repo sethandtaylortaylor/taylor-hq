@@ -379,3 +379,22 @@ export async function receivePaycheck(formData: FormData) {
   if (error) redirect("/money?error=Couldn't%20mark%20that%20received");
   refresh();
 }
+
+export async function setMonthlyLimit(form: FormData) {
+  const ctx = await requireContext();
+  const period = localDate(new Date(), ctx.household.time_zone).slice(0,7) + "-01";
+  const cents = dollarsToCents(String(form.get("amount") ?? ""));
+  const name = String(form.get("category") ?? "").trim();
+  const fail = "/money?view=budget&error=Could%20not%20save%20limit.%20Refresh%20and%20try%20again.";
+  if (ctx.member.role !== "adult" || period !== form.get("month") || cents == null ||
+      !Number.isSafeInteger(cents) || cents < 0 || !name || name.length > 40) redirect(fail);
+  const id = await categoryId(ctx.household.id, name);
+  if (!id) redirect(fail);
+  const db = await createServer();
+  const { error } = await db.from("budgets").upsert({
+    household_id:ctx.household.id, category_id:id, period_start:period, planned_cents:cents
+  }, {onConflict:"category_id,period_start"});
+  if (error) redirect(fail);
+  refresh();
+  redirect("/money?view=budget");
+}

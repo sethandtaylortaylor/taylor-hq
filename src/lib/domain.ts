@@ -7,6 +7,9 @@ import type { AppContext, MemberRow } from "@/lib/session";
 import { localDate } from "@/lib/time";
 
 export type Domain = {
+  limits: {id:string; name:string; planned:number; used:number}[];
+  budgetError:boolean;
+  categoryNames:string[];
   today: string;
   occurrences: Occurrence[];
   tasks: TaskRow[];
@@ -56,13 +59,12 @@ type ItemRow = {
 };
 type CatalogRow = { id: string; name_key: string; display_name: string; aisle: string | null; purchase_count: number };
 
-export async function loadDomain(ctx: AppContext): Promise<Domain> {
+export async function loadDomain(ctx: AppContext, focus?: string): Promise<Domain> {
   const supabase = await createClient();
   const id = ctx.household.id;
   const today = localDate(new Date(), ctx.household.time_zone);
   const [
-    events,
-    overrides,
+    occurrences,
     tasks,
     assignees,
     lists,
@@ -78,8 +80,7 @@ export async function loadDomain(ctx: AppContext): Promise<Domain> {
     activity,
     inbox,
   ] = await Promise.all([
-    supabase.from("events").select("*").eq("household_id", id).is("deleted_at", null),
-    supabase.from("event_overrides").select("*").eq("household_id", id),
+    loadEvents(ctx, focus),
     supabase.from("tasks").select("*").eq("household_id", id).is("deleted_at", null).order("due_date"),
     supabase.from("task_assignees").select("task_id, member_id"),
     supabase.from("lists").select("id, name, store_name, kind").eq("household_id", id).is("archived_at", null).order("sort_order"),
@@ -90,50 +91,11 @@ export async function loadDomain(ctx: AppContext): Promise<Domain> {
     supabase.from("bill_payments").select("id, bill_id, due_date, amount_cents, status").eq("household_id", id),
     supabase.from("budget_categories").select("id, name, grp").eq("household_id", id),
     supabase.from("budgets").select("category_id, period_start, planned_cents").eq("household_id", id),
-    supabase.from("transactions").select("category_id, occurred_on, amount_cents").eq("household_id", id),
+    supabase.from("transactions").select("account_id, category_id, occurred_on, amount_cents").eq("household_id", id),
     supabase.from("goals").select("id, title, target_cents, current_cents").eq("household_id", id).is("archived_at", null),
     supabase.from("activity_log").select("id, summary, created_at").eq("household_id", id).order("created_at", { ascending: false }).limit(8),
     supabase.from("inbox_items").select("id, body, created_at, processed_at").eq("household_id", id).order("created_at", { ascending: false }).limit(20),
   ]);
-
-  const eventRows = events.data ?? [];
-  const eventIds = eventRows.map((event) => event.id as string);
-  const { data: eventMembers } = eventIds.length
-    ? await supabase.from("event_members").select("event_id, member_id").in("event_id", eventIds)
-    : { data: [] as { event_id: string; member_id: string }[] };
-
-  const windowStart = new Date(Date.now() - 10 * 86_400_000);
-  const windowEnd = new Date(Date.now() + 40 * 86_400_000);
-  const occurrences = eventRows.flatMap((row) => {
-    const series: EventSeries = {
-      id: row.id,
-      title: row.title,
-      notes: row.notes,
-      location: row.location,
-      category: row.category,
-      allDay: row.all_day,
-      startsAt: row.starts_at,
-      endsAt: row.ends_at,
-      startDate: row.start_date,
-      endDate: row.end_date,
-      timeZone: row.time_zone,
-      rrule: row.rrule,
-      exdates: row.exdates ?? [],
-      memberIds: (eventMembers ?? []).filter((member) => member.event_id === row.id).map((member) => member.member_id),
-      overrides: (overrides.data ?? [])
-        .filter((override) => override.event_id === row.id)
-        .map((override) => ({
-          originalStart: override.original_start,
-          isCancelled: override.is_cancelled,
-          title: override.title,
-          startsAt: override.starts_at,
-          endsAt: override.ends_at,
-          location: override.location,
-          notes: override.notes,
-        })),
-    };
-    return expandEvent(series, windowStart, windowEnd);
-  });
 
   const billName = new Map((bills.data ?? []).map((bill) => [bill.id as string, bill.name as string]));
   const namedPayments = (payments.data ?? []).map((payment) => ({
@@ -141,8 +103,11 @@ export async function loadDomain(ctx: AppContext): Promise<Domain> {
     name: billName.get(payment.bill_id) ?? "Bill",
   }));
   const month = today.slice(0, 7);
+  const posted = new Map<string,number>();
   const spent = new Map<string, number>();
   for (const txn of transactions.data ?? []) {
+    if (txn.occurred_on > today) continue;
+    posted.set(txn.account_id,(posted.get(txn.account_id) ?? 0) + Number(txn.amount_cents));
     if (!String(txn.occurred_on).startsWith(month) || txn.amount_cents >= 0 || !txn.category_id) continue;
     spent.set(txn.category_id, (spent.get(txn.category_id) ?? 0) - txn.amount_cents);
   }
@@ -157,7 +122,7 @@ export async function loadDomain(ctx: AppContext): Promise<Domain> {
     .order("expected_date");
   const cashWithPay = cashflow({
     asOf: today,
-    accounts: (accounts.data ?? []).map((account) => ({ balanceCents: account.balance_cents, isCashflow: account.is_cashflow })),
+    accounts: (accounts.data ?? []).map((account) => ({ balanceCents: Number(account.balance_cents) + (posted.get(account.id) ?? 0), isCashflow: account.is_cashflow })),
     paychecks: (paycheckRows ?? []).map((paycheck) => ({
       expectedDate: paycheck.expected_date,
       expectedCents: Number(paycheck.expected_cents),
@@ -208,7 +173,13 @@ export async function loadDomain(ctx: AppContext): Promise<Domain> {
 
   return {
     today,
-    occurrences: dedupeOccurrences(occurrences, ctx.household.time_zone),
+    categoryNames:(categories.data ?? []).map(c => c.name as string),
+    budgetError:Boolean(categories.error || budgets.error || transactions.error),
+    limits:(budgets.data ?? []).filter(b => b.period_start === month+"-01").map(b => ({
+      id:b.category_id, name:categories.data?.find(c => c.id === b.category_id)?.name ?? "Unknown",
+      planned:Number(b.planned_cents), used:spent.get(b.category_id) ?? 0
+    })),
+    occurrences,
     tasks: (tasks.data ?? []) as TaskRow[],
     assignees: assignees.data ?? [],
     lists: (lists.data ?? []) as ListRow[],
@@ -244,7 +215,10 @@ function dedupeOccurrences(items: Occurrence[], zone: string): Occurrence[] {
     seen.add(key);
     unique.push(item);
   }
-  return unique;
+  return unique.sort((a,b) => {
+    const key = (e:Occurrence) => e.startsAt ?? (e.startDate + "T00:00:00Z");
+    return Date.parse(key(a)) - Date.parse(key(b));
+  });
 }
 
 export function cardLabel(id: CardId): string {
@@ -260,4 +234,55 @@ export function cardLabel(id: CardId): string {
     recent_updates: "Recent",
   };
   return labels[id];
+}
+
+export async function loadEvents(ctx:AppContext,focus?:string) {
+  const supabase = await createClient();
+  const id = ctx.household.id;
+  const [events,overrides] = await Promise.all([
+    supabase.from("events").select("*").eq("household_id", id).is("deleted_at", null),
+    supabase.from("event_overrides").select("*").eq("household_id", id),
+  ]);
+  if(events.error || overrides.error) throw new Error("Calendar unavailable");
+  const eventRows = events.data ?? [];
+  const eventIds = eventRows.map((event) => event.id as string);
+  const { data: eventMembers } = eventIds.length
+    ? await supabase.from("event_members").select("event_id, member_id").in("event_id", eventIds)
+    : { data: [] as { event_id: string; member_id: string }[] };
+
+  const center = focus ? Date.parse(focus + "T12:00:00Z") : Date.now();
+  const windowStart = new Date(center - (focus ? 35 : 10) * 86_400_000);
+  const windowEnd = new Date(center + 40 * 86_400_000);
+  const occurrences = eventRows.flatMap((row) => {
+    const series: EventSeries = {
+      id: row.id,
+      title: row.title,
+      notes: row.notes,
+      location: row.location,
+      category: row.category,
+      allDay: row.all_day,
+      startsAt: row.starts_at,
+      endsAt: row.ends_at,
+      startDate: row.start_date,
+      endDate: row.end_date,
+      timeZone: row.time_zone,
+      rrule: row.rrule,
+      exdates: row.exdates ?? [],
+      memberIds: (eventMembers ?? []).filter((member) => member.event_id === row.id).map((member) => member.member_id),
+      overrides: (overrides.data ?? [])
+        .filter((override) => override.event_id === row.id)
+        .map((override) => ({
+          originalStart: override.original_start,
+          isCancelled: override.is_cancelled,
+          title: override.title,
+          startsAt: override.starts_at,
+          endsAt: override.ends_at,
+          location: override.location,
+          notes: override.notes,
+        })),
+    };
+    return expandEvent(series, windowStart, windowEnd);
+  });
+
+  return dedupeOccurrences(occurrences,ctx.household.time_zone);
 }

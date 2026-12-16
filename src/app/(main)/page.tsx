@@ -1,24 +1,27 @@
 import Link from "next/link";
-import { Banknote, Calendar, ChevronRight, Receipt } from "lucide-react";
-import { saveCards, saveDinner } from "@/app/actions";
+import { ShoppingCart, Banknote, Calendar, ChevronRight, Receipt } from "lucide-react";
+import { completeChore, saveCards, saveDinner } from "@/app/actions";
 import { HomeFrame } from "@/components/home-frame";
 import { TickCents } from "@/components/tick";
 import { loadDomain, cardLabel } from "@/lib/domain";
 import { formatCents, friendlyDate, friendlyDayTitle, friendlyPayday } from "@/lib/format";
-import { formatWallClock } from "@/lib/recurrence";
+
 import { rotationAssignee } from "@/lib/schedule";
 import { requireContext } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
+import { ClientTime } from "@/components/client-time";
 import { localDate } from "@/lib/time";
 import type { CardId } from "@/lib/ranking";
 
 export default async function HomePage({ searchParams }: { searchParams: Promise<{ empty?: string }> }) {
   const query = await searchParams;
   const ctx = await requireContext();
-  const domain = await loadDomain(ctx);
+  const db = await createClient();
+  const [domain,meal] = await Promise.all([loadDomain(ctx),db.from("meals").select("title")
+    .eq("household_id",ctx.household.id).eq("slot","dinner").eq("meal_date",localDate(new Date(),ctx.household.time_zone)).limit(1).maybeSingle()]);
   const visible = domain.cards.map((card) => card.id);
   const hero = domain.cards.find((card) => card.id === "left_until_payday");
-  const sections = domain.cards.filter((card) => card.id !== "left_until_payday");
+  const sections = domain.cards.filter(card => !["left_until_payday","church_and_kids","on_the_list"].includes(card.id));
   const date = friendlyDayTitle(domain.today);
   const zone = ctx.household.time_zone;
 
@@ -35,16 +38,16 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
     );
   }
 
-  const checking = domain.accounts.find((account) => account.is_cashflow);
-  const supabase = await createClient();
-  const { data: txns } = checking
-    ? await supabase.from("transactions").select("amount_cents, occurred_on").eq("account_id", checking.id)
-    : { data: [] as { amount_cents: number; occurred_on: string }[] };
-  const current = Number(checking?.balance_cents ?? domain.cash.availableCents) + (txns ?? []).filter((row) => row.occurred_on <= domain.today).reduce((sum, row) => sum + Number(row.amount_cents), 0);
+  const current = domain.cash.availableCents;
   const lowest = current - domain.cash.billsBeforePayCents;
   const paydayAmount = domain.cash.nextPeriod?.inflowCents ?? null;
   const todayEvents = domain.occurrences.filter((item) => (item.allDay ? item.startDate === domain.today : item.startsAt && localDate(new Date(item.startsAt), zone) === domain.today));
-  const shownEvents = todayEvents.length ? todayEvents : domain.nextUp ? [domain.nextUp] : [];
+  const remaining = todayEvents.filter(e => !e.endsAt || Date.parse(e.endsAt) > new Date().getTime());
+  const next = domain.occurrences.find(e => e.startDate ? e.startDate > domain.today : e.startsAt && Date.parse(e.startsAt) > new Date().getTime());
+  const shownEvents = remaining.length ? remaining.slice(0,3) : next ? [next] : [];
+  const lead = shownEvents[0];
+  const leadDate = lead?.startsAt ? localDate(new Date(lead.startsAt), zone) : lead?.startDate ?? domain.today;
+  const dinner = ctx.household.dinner_on === domain.today ? ctx.household.dinner_note : "";
   const overdueBills = domain.payments.filter((payment) => payment.status === "unpaid" && payment.due_date < domain.today);
   const overdueChores = domain.tasks.filter((task) => task.due_date && task.due_date < domain.today && !task.completed_at && !task.parent_task_id);
   const todayChores = domain.tasks.filter((task) => task.is_chore && !task.parent_task_id && task.due_date === domain.today && !task.completed_at);
@@ -56,35 +59,44 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   }).filter((item) => item.date <= addDays(domain.today, 60)).slice(0, 3);
 
   return (
-    <HomeFrame eyebrow={date.subtitle} title={date.title}>
+    <HomeFrame eyebrow={date.subtitle + " · " + ctx.member.display_name} title={date.title}>
       {domain.cards.length === 0 ? (
         <Link className="primary block" href="/setup">Set up Taylor HQ</Link>
       ) : null}
+      <Link href={"/today?date=" + leadDate} className="brief">
+        <span className="brief-label"><Calendar size={17}/> {lead ? friendlyDate(leadDate,domain.today) + " · Up next" : "Family calendar"} <ChevronRight size={18}/></span>
+        <strong>{lead?.title ?? "No upcoming events"}</strong>
+        <span>{lead ? <>{lead.startsAt ? <ClientTime iso={lead.startsAt}/> : "All day"}{[lead.location,...lead.memberIds.map(id=>domain.membersById.get(id)?.display_name)].filter(Boolean).map((text,i)=><span key={i}> · {text}</span>)}</> : "Open the calendar to plan your week"}</span>
+      </Link>
+      <div className="duo">
+        <Link href="/money?view=bills"><Receipt size={19}/>Bills due today<strong>{domain.payments.filter(p => p.status === "unpaid" && p.due_date === domain.today).length}</strong></Link>
+        <Link href="/family/lists"><ShoppingCart size={19}/>On the lists<strong>{domain.items.filter(i => !i.checked_at).length}</strong></Link>
+      </div>
       {hero ? (
         <article className="card hero" data-testid="card-left_until_payday">
-          <p className="eyebrow">Should have today</p>
+          <p className="eyebrow">Cash balance</p>
           <TickCents cents={current} />
-          <div className="stat-grid">
+          <details className="compact"><summary>Payday breakdown</summary><div className="stat-grid">
             <p><span className="meta">Lowest before payday</span><strong className={lowest < 0 ? "rose nums" : "nums"}>{formatCents(lowest)}</strong></p>
             <p><span className="meta">{friendlyPayday(domain.cash.nextPayDate)}</span><strong className="nums">{paydayAmount != null ? formatCents(paydayAmount) : "—"}</strong></p>
             <p><span className="meta">Bills before payday</span><strong className="nums">{formatCents(domain.cash.billsBeforePayCents)}</strong></p>
           </div>
-          <p className="meta" data-testid="left-to-spend">{formatCents(domain.cash.leftToSpendCents)} left after bills.</p>
+          </details><p className="meta" data-testid="left-to-spend">{formatCents(domain.cash.leftToSpendCents)} left after bills.</p>
           <EditControls id={hero.id} label={cardLabel(hero.id)} visible={visible} />
         </article>
       ) : null}
       {sections.map((card) => (
-        <section key={card.id} className="home-section" data-testid={`card-${card.id}`}>
-          <p className="group-label">{card.id === "overdue" ? "Needs attention" : card.id === "next_up" ? (todayEvents.length ? "Today" : "Next up") : card.id === "dinner" ? "Dinner tonight" : cardLabel(card.id)}</p>
+        <section key={card.id} className={card.id === "next_up" && shownEvents.length <= 1 ? "home-section edit-only" : "home-section"} data-testid={`card-${card.id}`}>
+          <p className="group-label">{card.id === "overdue" ? "Needs attention" : card.id === "next_up" ? ("Later today") : card.id === "dinner" ? "Dinner tonight" : cardLabel(card.id)}</p>
           <div className={card.id === "overdue" ? "group group-soft" : "group"}>
-            {card.id === "next_up" ? shownEvents.map((item) => {
+            {card.id === "next_up" ? shownEvents.slice(1).map((item) => {
               const person = domain.membersById.get(item.memberIds[0] ?? "");
               return (
                 <Link key={`${item.eventId}-${item.originalStart ?? item.startDate}`} className="group-row" href="/today">
                   <span className="dot" data-member={person?.color_key ?? "seth"} />
                   <div>
                     <strong>{item.title}</strong>
-                    <p className="meta">{item.startsAt ? formatWallClock(item.startsAt, zone) : "All day"}{person ? ` · ${person.display_name}` : ""}</p>
+                    <p className="meta">{item.startsAt ? <ClientTime iso={item.startsAt}/> : "All day"}{person ? ` · ${person.display_name}` : ""}</p>
                   </div>
                 </Link>
               );
@@ -111,13 +123,13 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
               </>
             ) : null}
             {card.id === "dinner" ? (
-              <form action={saveDinner} className="group-pad">
+              <details className="compact"><summary>{dinner || "Plan tonight’s dinner"}</summary><form action={saveDinner} className="group-pad">
                 <label className="field">
                   <span>Tonight</span>
-                  <input name="dinner" defaultValue={ctx.household.dinner_note ?? ""} aria-label="Dinner" />
+                  <input name="dinner" defaultValue={dinner ?? ""} aria-label="Dinner" />
                 </label>
                 <button className="primary" type="submit">Save dinner</button>
-              </form>
+              </form></details>
             ) : null}
             {card.id === "bills_before_payday" ? (
               <div className="group-row">
@@ -128,23 +140,21 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
                 <span className="trail nums">{formatCents(domain.cash.billsBeforePayCents)}</span>
               </div>
             ) : null}
-            {card.id === "church_and_kids" ? <p className="group-pad">Church, school, and practice are on the calendar.</p> : null}
             {card.id === "goals" && domain.goals[0] ? (
               <div className="group-row">
                 <div><strong>{domain.goals[0].title}</strong><p className="meta">Saved so far</p></div>
                 <span className="trail nums">{formatCents(Number(domain.goals[0].current_cents ?? 0))}</span>
               </div>
             ) : null}
-            {card.id === "on_the_list" ? (
-              <Link className="group-row" href="/family">
-                <div><strong>Shopping</strong><p className="meta">Still to pick up</p></div>
-                <span className="trail nums">{domain.items.filter((item) => !item.checked_at).length}</span>
-              </Link>
-            ) : null}
+            {card.id === "recent_updates" && <details className="compact"><summary>Family activity</summary>
+              {domain.activity.slice(0,4).map(row => <div key={row.id} className="group-row">{row.summary}</div>)}
+            </details>}
           </div>
           <EditControls id={card.id} label={cardLabel(card.id)} visible={visible} />
         </section>
       ))}
+      {remaining.length > 3 && <Link className="short-link" href="/today">Full calendar · {remaining.length} events <ChevronRight size={16}/></Link>}
+      {!dinner && <Link className="short-link" href="/family/meals">{meal.data?.title ? "Dinner · " + meal.data.title : "Plan tonight’s dinner"} <ChevronRight size={16}/></Link>}
       {todayChores.length ? (
         <section>
           <p className="group-label">Chores</p>
@@ -155,6 +165,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
               const name = who ? domain.membersById.get(who)?.display_name : null;
               return (
                 <div key={task.id} className="group-row">
+                  <form action={completeChore}><input type="hidden" name="task" value={task.id}/><button className="check" aria-label={"Complete "+task.title}/></form>
                   <div>
                     <strong>{task.title}</strong>
                     <p className="meta">{name ? `${name}'s turn` : "Unassigned"}</p>

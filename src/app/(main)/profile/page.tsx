@@ -27,13 +27,13 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
           <label className="field"><span>Quiet hours start</span><input name="quiet_start" type="time" defaultValue={(ctx.prefs.quiet_hours_start ?? "21:30").slice(0, 5)} aria-label="Quiet hours start" /></label>
           <label className="field"><span>Quiet hours end</span><input name="quiet_end" type="time" defaultValue={(ctx.prefs.quiet_hours_end ?? "06:30").slice(0, 5)} aria-label="Quiet hours end" /></label>
           <label className="field"><span>Morning digest</span><input name="digest" type="time" defaultValue={(ctx.prefs.digest_morning_at ?? "06:45").slice(0, 5)} aria-label="Morning digest" /></label>
-          <label className="row"><input type="checkbox" name="notify_events" defaultChecked /> Events</label>
-          <label className="row"><input type="checkbox" name="notify_tasks" defaultChecked /> Tasks</label>
-          <label className="row"><input type="checkbox" name="notify_bills" defaultChecked /> Bills</label>
+          <label className="row"><input type="checkbox" name="notify_events" defaultChecked={ctx.prefs.notify.events !== false} /> Events</label>
+          <label className="row"><input type="checkbox" name="notify_tasks" defaultChecked={ctx.prefs.notify.tasks !== false} /> Tasks</label>
+          <label className="row"><input type="checkbox" name="notify_bills" defaultChecked={ctx.prefs.notify.bills !== false} /> Bills</label>
           <button className="primary" type="submit">Save notifications</button>
         </form>
         <PasskeyButton mode="register" />
-        <p className="meta">Reminders arrive as web push after the app is on the Home Screen. Nothing is sent during quiet hours.</p>
+        <p className="meta">These preferences are saved for your account. Scheduled push delivery is not active in this preview.</p>
       </section>
       <section className="card">
         <p className="eyebrow">Household</p>

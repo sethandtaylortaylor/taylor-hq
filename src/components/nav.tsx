@@ -1,14 +1,15 @@
 "use client";
 
-import { CalendarDays, Home, Users, Wallet } from "lucide-react";
+import { CalendarDays, Sun, ListChecks, Ellipsis, Wallet } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 const tabs = [
-  { href: "/", label: "Home", icon: Home, test: "nav-home" },
-  { href: "/today", label: "Today", icon: CalendarDays, test: "nav-today" },
+  { href: "/", label: "Today", icon: Sun, test: "nav-home" },
+  { href: "/today", label: "Calendar", icon: CalendarDays, test: "nav-today" },
   { href: "/money", label: "Money", icon: Wallet, test: "nav-money" },
-  { href: "/family", label: "Family", icon: Users, test: "nav-family" },
+  { href: "/family/lists", label: "Lists", icon: ListChecks, test: "nav-lists" },
+  { href: "/family", label: "More", icon: Ellipsis, test: "nav-family" },
 ];
 
 export function Nav() {
@@ -17,7 +18,7 @@ export function Nav() {
     <nav className="pill" aria-label="Primary">
       {tabs.map((tab) => {
         const Icon = tab.icon;
-        const current = tab.href === "/" ? path === "/" : path.startsWith(tab.href);
+        const current = tab.href === "/" ? path === "/" : tab.href === "/family" ? !path.startsWith("/family/lists") && (path.startsWith("/family") || path === "/profile") : path.startsWith(tab.href);
         return (
           <Link key={tab.href} href={tab.href} aria-current={current ? "page" : undefined} data-testid={tab.test} aria-label={tab.label}>
             <Icon size={22} strokeWidth={1.75} aria-hidden />

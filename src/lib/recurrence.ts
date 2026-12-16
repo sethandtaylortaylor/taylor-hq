@@ -190,7 +190,11 @@ function expandAllDay(event: EventSeries, windowStart: Date, windowEnd: Date): O
       const end = floating(hit.getUTCFullYear(), hit.getUTCMonth() + 1, hit.getUTCDate() + spanDays);
       const endDate = ymdFromFloating(end);
       if (!datesOverlap(startDate, endDate, windowStartYmd, windowEndYmd)) return null;
-      return allDayOccurrence(event, startDate, endDate, `${startDate}T00:00:00.000Z`);
+      const original = `${startDate}T00:00:00.000Z`;
+      const override = event.overrides.find(o => sameInstant(o.originalStart, original));
+      if (override?.isCancelled) return null;
+      return allDayOccurrence(override ? { ...event, title: override.title ?? event.title,
+        location: override.location ?? event.location, notes: override.notes ?? event.notes } : event, startDate, endDate, original);
     })
     .filter((item): item is Occurrence => item != null);
 }

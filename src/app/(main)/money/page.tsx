@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { MonthlyBudget } from "@/components/monthly-budget";
 import { saveOpening } from "@/app/money/actions";
 import { Empty } from "@/components/bits";
 import { BillsSection, type BillItem } from "@/components/bills";
@@ -18,7 +19,7 @@ import { createClient } from "@/lib/supabase/server";
 
 export default async function MoneyPage({ searchParams }: { searchParams: Promise<{ view?: string }> }) {
   const query = await searchParams;
-  const view = query.view === "bills" || query.view === "paychecks" ? query.view : "register";
+  const view = query.view === "budget" || query.view === "bills" || query.view === "paychecks" ? query.view : "register";
   const ctx = await requireContext();
   const domain = await loadDomain(ctx);
   const supabase = await createClient();
@@ -108,7 +109,7 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
   const monthKey = domain.today.slice(0, 7);
   const spent = new Map<string, number>();
   for (const entry of book) {
-    if (!entry.date.startsWith(monthKey) || entry.amountCents >= 0) continue;
+    if (entry.date > domain.today || !entry.date.startsWith(monthKey) || entry.amountCents >= 0) continue;
     const key = entry.category || "Other";
     spent.set(key, (spent.get(key) ?? 0) + Math.abs(entry.amountCents));
   }
@@ -116,18 +117,20 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
   const biggest = spending[0]?.[1] ?? 1;
   return (
     <>
-      <ScreenHeader eyebrow="What you have" title="Money" />
+      <ScreenHeader eyebrow="Household finances" title="Money" />
       <nav className="views" aria-label="Money sections">
         <Link href="/money" aria-current={view === "register" ? "true" : undefined}>Register</Link>
+        <Link href="/money?view=budget" aria-current={view === "budget" ? "true" : undefined}>Budget</Link>
         <Link href="/money?view=bills" aria-current={view === "bills" ? "true" : undefined}>Bills</Link>
-        <Link href="/money?view=paychecks" aria-current={view === "paychecks" ? "true" : undefined}>Paychecks</Link>
+        <Link aria-label="Paychecks" href="/money?view=paychecks" aria-current={view === "paychecks" ? "true" : undefined}>Pay</Link>
       </nav>
-      {account ? (
+      {view === "register" && (account ? (
         <article className="card hero balance-card">
           <div className="balance-line">
             <TickCents cents={balances.currentCents} testId="balance-current" />
             <span className="pill-stat nums" data-testid="balance-cleared">Cleared {formatCents(balances.clearedCents)}</span>
           </div>
+          {nextPay && <Link className="short-link" href="/money?view=budget"><span>Left until payday</span><strong className="nums" data-testid="left-to-spend">{formatCents(domain.cash.leftToSpendCents)}</strong></Link>}
           <ForecastCard forecast={forecast} lowestCents={forecast.lowestCents} compact />
         </article>
       ) : (
@@ -140,28 +143,14 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
             <button className="primary" type="submit">Save checking</button>
           </form>
         </article>
-      )}
+      ))}
       {view === "register" ? (
       <>
       <Checkbook entries={book} today={domain.today} members={ctx.members.map((member) => ({ id: member.id, display_name: member.display_name }))} />
-      {spending.length > 0 ? (
-        <section>
-          <p className="group-label">Spent this month</p>
-          <div className="group">
-            {spending.map(([name, cents]) => (
-              <div key={name} className="group-pad">
-                <div className="group-row">
-                  <strong>{name}</strong>
-                  <span className="trail nums">{formatCents(cents)}</span>
-                </div>
-                <div className="progress" role="presentation"><span style={{ width: `${Math.round((cents / biggest) * 100)}%` }} /></div>
-              </div>
-            ))}
-          </div>
-        </section>
-      ) : null}
       </>
       ) : null}
+      {view === "budget" && <>
+        <MonthlyBudget domain={domain} />
       {domain.paychecks.length === 0 ? (
         <Empty title="Add a paycheck and your bills, and this page will show what's left." action={<Link className="primary tap" href="/setup?step=pay">Add your paycheck</Link>} />
       ) : (
@@ -179,6 +168,23 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
           {domain.cash.nextPeriod.shortfall ? <p className="meta">Shortfall. Projected bills are more than the paycheck.</p> : <p className="ok">The next paycheck covers the bills.</p>}
         </article>
       ) : null}
+      {spending.length > 0 ? (
+        <section>
+          <p className="group-label">Checking outflows this month</p>
+          <div className="group">
+            {spending.map(([name, cents]) => (
+              <div key={name} className="group-pad">
+                <div className="group-row">
+                  <strong>{name}</strong>
+                  <span className="trail nums">{formatCents(cents)}</span>
+                </div>
+                <div className="progress" role="presentation"><span style={{ width: `${Math.round((cents / biggest) * 100)}%` }} /></div>
+              </div>
+            ))}
+          </div>
+        </section>
+      ) : null}
+      </>}
       {view === "paychecks" ? <PaycheckList items={upcoming} deposits={futureDeposits} today={domain.today} members={ctx.members.map((member) => ({ id: member.id, display_name: member.display_name }))} /> : null}
       {view === "bills" ? <BillsSection
         today={domain.today}
@@ -210,6 +216,7 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
           </div>
         </>
       ) : null}
+      {view === "budget" && <>
       <p className="group-label">Goals</p>
       {domain.goals.length === 0 ? <Empty title="A money goal will show its progress here." /> : (
         <div className="group">
@@ -230,6 +237,7 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
           })}
         </div>
       )}
+      </>}
     </>
   );
 }

@@ -411,7 +411,12 @@ export async function saveEvent(formData: FormData) {
   const [hour, minute] = time.split(":").map(Number);
   const { fromZonedTime } = await import("date-fns-tz");
   const starts = fromZonedTime(`${date}T${String(hour).padStart(2, "0")}:${String(minute ?? 0).padStart(2, "0")}:00`, ctx.household.time_zone);
-  const ends = new Date(starts.getTime() + 60 * 60 * 1000);
+  const { data: prior } = eventId ? await supabase.from("events")
+    .select("starts_at,ends_at,start_date,end_date,rrule")
+    .eq("id",eventId).eq("household_id",ctx.household.id).is("deleted_at",null).maybeSingle() : { data: null };
+  if (eventId && !prior) redirect("/today?error=Event%20unavailable");
+  const duration = prior?.ends_at && prior.starts_at ? Date.parse(prior.ends_at) - Date.parse(prior.starts_at) : 3600000;
+  const ends = new Date(starts.getTime() + duration);
 
   if (eventId && scope === "one" && original) {
     const { error } = await supabase.from("event_overrides").upsert(
@@ -430,15 +435,17 @@ export async function saveEvent(formData: FormData) {
     );
     if (error) redirect("/today?error=Couldn't%20save%20that%20change");
   } else if (eventId) {
+    // Keep the original series anchor when editing a later occurrence.
+    const first = prior?.rrule ? (prior.start_date ?? localDate(new Date(prior.starts_at),ctx.household.time_zone)) : date;
+    const seriesStart = fromZonedTime(first + "T" + time + ":00",ctx.household.time_zone);
+    const days = prior?.start_date && prior.end_date ? (Date.parse(prior.end_date)-Date.parse(prior.start_date))/86400000 : 1;
     const patch = allDay
-      ? { title, all_day: true, start_date: date, end_date: nextDay(date), starts_at: null, ends_at: null, location: location || null, notes: notes || null, rrule }
-      : { title, all_day: false, starts_at: starts.toISOString(), ends_at: ends.toISOString(), start_date: null, end_date: null, location: location || null, notes: notes || null, rrule, time_zone: ctx.household.time_zone };
-    const { error } = await supabase.from("events").update(patch).eq("id", eventId);
-    if (error) redirect("/today?error=Couldn't%20save%20that%20change");
-    await supabase.from("event_members").delete().eq("event_id", eventId);
-    if (memberIds.length) {
-      await supabase.from("event_members").insert(memberIds.map((memberId) => ({ event_id: eventId, member_id: memberId })));
-    }
+      ? { start_date:first, end_date:new Date(Date.parse(first)+days*86400000).toISOString().slice(0,10) }
+      : { starts_at:seriesStart.toISOString(), ends_at:new Date(seriesStart.getTime()+duration).toISOString() };
+    const { error } = await supabase.from("events").update({
+      ...patch, title, location:location || null, notes:notes || null
+    }).eq("id",eventId).eq("household_id",ctx.household.id);
+    if (error) redirect("/today?error=Could%20not%20save%20event");
   } else {
     const shared = {
       household_id: ctx.household.id,
@@ -466,6 +473,7 @@ export async function saveEvent(formData: FormData) {
   }
   revalidatePath("/today");
   revalidatePath("/");
+  redirect("/today?date=" + date);
 }
 
 export async function deleteEvent(formData: FormData) {
