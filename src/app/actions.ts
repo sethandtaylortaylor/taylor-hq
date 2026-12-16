@@ -415,7 +415,8 @@ export async function saveEvent(formData: FormData) {
     .select("starts_at,ends_at,start_date,end_date,rrule")
     .eq("id",eventId).eq("household_id",ctx.household.id).is("deleted_at",null).maybeSingle() : { data: null };
   if (eventId && !prior) redirect("/today?error=Event%20unavailable");
-  const duration = prior?.ends_at && prior.starts_at ? Date.parse(prior.ends_at) - Date.parse(prior.starts_at) : 3600000;
+  const minutes = Number(formData.get("duration"));
+  const duration = prior?.ends_at && prior.starts_at ? Date.parse(prior.ends_at) - Date.parse(prior.starts_at) : ([15,30,45,60,90,120,180,240].includes(minutes) ? minutes : 60)*60000;
   const ends = new Date(starts.getTime() + duration);
 
   if (eventId && scope === "one" && original) {

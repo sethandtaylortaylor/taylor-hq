@@ -6,6 +6,7 @@ import "@fontsource/inter/latin-700.css";
 import { OfflineBanner, RegisterServiceWorker } from "@/components/offline";
 import "./globals.css";
 import "./studio.css";
+import "./edition.css";
 
 export const metadata: Metadata = {
   title: "Taylor HQ",

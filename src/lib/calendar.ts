@@ -16,3 +16,30 @@ export function shiftDate(day: string, view: string, n: number) {
   }
   return d.toISOString().slice(0,10);
 }
+
+export function overlaps(items:{startsAt?:string|null;endsAt?:string|null;allDay?:boolean}[]){
+ const marked=new Set<number>();
+ items.forEach((a,i)=>{
+  if(a.allDay||!a.startsAt||!a.endsAt)return;
+  for(let j=0;j<i;j++){
+   const b=items[j]!;
+   if(!b.allDay&&b.startsAt&&b.endsAt&&Date.parse(a.startsAt)<Date.parse(b.endsAt)&&Date.parse(b.startsAt)<Date.parse(a.endsAt)){
+    marked.add(i);marked.add(j);
+   }
+  }
+ });
+ return marked;
+}
+
+export function weekDates(ymd: string): string[] {
+  const [year, month, day] = ymd.split("-").map(Number);
+  const date = new Date(Date.UTC(year!, month! - 1, day));
+  const start = date.getUTCDay();
+  return Array.from({ length: 7 }, (_, index) => {
+    const next = new Date(date);
+    next.setUTCDate(day! - start + index);
+    const pad = (value: number) => String(value).padStart(2, "0");
+    return `${next.getUTCFullYear()}-${pad(next.getUTCMonth() + 1)}-${pad(next.getUTCDate())}`;
+  });
+}
+

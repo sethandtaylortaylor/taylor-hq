@@ -8,6 +8,9 @@ import { billRrule } from "@/lib/schedule";
 import { logEvent } from "@/lib/logger";
 import { requireContext } from "@/lib/session";
 import { createClient as createServer } from "@/lib/supabase/server";
+import {validDay,shiftDate} from "@/lib/calendar";
+import {monthEnd} from "@/lib/forecast";
+import {reallocate} from "@/lib/planning";
 import { localDate } from "@/lib/time";
 
 function refresh() {
@@ -389,21 +392,69 @@ export async function receivePaycheck(formData: FormData) {
   refresh();
 }
 
+async function planContext(form:FormData) {
+ const ctx=await requireContext();
+ const period=String(form.get("month"));
+ const today=localDate(new Date(),ctx.household.time_zone);
+ if(ctx.member.role!=="adult" || !validDay(period)||!period.endsWith("-01")||period<today.slice(0,7)+"-01") redirect("/money?view=budget&error=Choose%20an%20editable%20month");
+ const url="/money?view=budget&month="+period.slice(0,7);
+ const fail=url+"&error="+encodeURIComponent("Couldn’t update the plan. Check the amounts and refresh.");
+ return {url,fail,db:await createServer(),household:ctx.household.id,period,end:monthEnd(period)<today?monthEnd(period):today};
+}
+
 export async function setMonthlyLimit(form: FormData) {
-  const ctx = await requireContext();
-  const period = localDate(new Date(), ctx.household.time_zone).slice(0,7) + "-01";
-  const cents = dollarsToCents(String(form.get("amount") ?? ""));
-  const name = String(form.get("category") ?? "").trim();
-  const fail = "/money?view=budget&error=Could%20not%20save%20limit.%20Refresh%20and%20try%20again.";
-  if (ctx.member.role !== "adult" || period !== form.get("month") || cents == null ||
-      !Number.isSafeInteger(cents) || cents < 0 || !name || name.length > 40) redirect(fail);
-  const id = await categoryId(ctx.household.id, name);
-  if (!id) redirect(fail);
-  const db = await createServer();
-  const { error } = await db.from("budgets").upsert({
-    household_id:ctx.household.id, category_id:id, period_start:period, planned_cents:cents
-  }, {onConflict:"category_id,period_start"});
-  if (error) redirect(fail);
-  refresh();
-  redirect("/money?view=budget");
+ const {url,fail,period,db,household}=await planContext(form);
+ const cents=dollarsToCents(String(form.get("amount")??""));
+ const name=String(form.get("category")??"").trim();
+ if(cents==null||!Number.isSafeInteger(cents)||cents<0||!name||name.length>40)redirect(fail);
+ const id=await categoryId(household,name);
+ if(!id)redirect(fail);
+ const row={household_id:household,category_id:id,period_start:period,planned_cents:cents};
+ const result=form.has("before")?await db.from("budgets").update({planned_cents:cents}).eq("household_id",household).eq("period_start",period).eq("category_id",id).eq("planned_cents",Number(form.get("before"))).select("category_id").single():await db.from("budgets").insert(row);
+ if(result.error)redirect(fail);
+ refresh();
+ redirect(url);
+}
+
+export async function moveAllocation(form:FormData){
+ const {url,fail,period,end,db,household}=await planContext(form);
+ const from=String(form.get("from")),to=String(form.get("to"));
+ const cents=dollarsToCents(String(form.get("amount")??""));
+ if(from===to||!cents)redirect(fail);
+ const [limits,expenses]=await Promise.all([
+ db.from("budgets").select("category_id,planned_cents").eq("household_id",household).eq("period_start",period).in("category_id",[from,to]),
+ db.from("transactions").select("amount_cents",{count:"exact"}).eq("household_id",household).eq("category_id",from).gte("occurred_on",period).lte("occurred_on",end).lt("amount_cents",0)
+ ]);
+ if(limits.error||expenses.error||expenses.count!==expenses.data.length)redirect(fail);
+ const a=Number(limits.data.find(l=>l.category_id===from)?.planned_cents);
+ const b=Number(limits.data.find(l=>l.category_id===to)?.planned_cents);
+ if(a!==Number(form.get("beforeFrom"))||b!==Number(form.get("beforeTo")))redirect(fail);
+ const next=reallocate(a,b,expenses.data.reduce((sum,r)=>sum-Number(r.amount_cents),0),cents);
+ if(!next)redirect(fail);
+ const {error}=await db.from("budgets").upsert([from,to].map((category_id,i)=>({household_id:household,period_start:period,category_id,planned_cents:next[i]!})),{onConflict:"category_id,period_start"});
+ if(error)redirect(fail);
+ refresh();
+ redirect(url);
+}
+
+export async function assignPurchase(form:FormData){
+ const {url,fail,period,end,db,household}=await planContext(form);
+ const category=String(form.get("category"));
+ const {data}=await db.from("budgets").select("category_id").eq("household_id",household).eq("period_start",period).eq("category_id",category).single();
+ if(!data)redirect(fail);
+ const {error}=await db.from("transactions").update({category_id:category}).eq("id",String(form.get("transaction"))).eq("household_id",household).lt("amount_cents",0).gte("occurred_on",period).lte("occurred_on",end).select("id").single();
+ if(error)redirect(fail);
+ refresh();
+ redirect(url);
+}
+
+export async function copyLimits(form:FormData){
+ const {url,fail,period,db,household}=await planContext(form);
+ const old=shiftDate(period,"month",-1);
+ const {data,error,count}=await db.from("budgets").select("category_id,planned_cents",{count:"exact"}).eq("household_id",household).eq("period_start",old);
+ if(error||!data?.length||data.length!==count)redirect(fail);
+ const result=await db.from("budgets").insert(data.map(row=>({...row,household_id:household,period_start:period})));
+ if(result.error)redirect(fail);
+ refresh();
+ redirect(url);
 }

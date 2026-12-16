@@ -17,7 +17,7 @@ import { repeatFromRrule } from "@/lib/schedule";
 import { requireContext } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 
-export default async function MoneyPage({ searchParams }: { searchParams: Promise<{ view?: string }> }) {
+export default async function MoneyPage({ searchParams }: { searchParams: Promise<{ view?: string; month?:string }> }) {
   const query = await searchParams;
   const view = query.view === "budget" || query.view === "bills" || query.view === "paychecks" ? query.view : "register";
   const ctx = await requireContext();
@@ -109,15 +109,7 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
   });
   const gap = domain.cash.nextPeriod?.gapCents ?? 0;
   const others = domain.accounts.filter((item) => item.kind !== "checking");
-  const monthKey = domain.today.slice(0, 7);
-  const spent = new Map<string, number>();
-  for (const entry of book) {
-    if (entry.date > domain.today || !entry.date.startsWith(monthKey) || entry.amountCents >= 0) continue;
-    const key = entry.category || "Other";
-    spent.set(key, (spent.get(key) ?? 0) + Math.abs(entry.amountCents));
-  }
-  const spending = [...spent.entries()].sort((a, b) => b[1] - a[1]);
-  const biggest = spending[0]?.[1] ?? 1;
+  const currentMonth = !query.month || query.month === domain.today.slice(0,7);
   return (
     <>
       <ScreenHeader eyebrow="Household finances" title="Money" />
@@ -153,7 +145,8 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
       </>
       ) : null}
       {view === "budget" && <>
-        <MonthlyBudget domain={domain} />
+        {sourceRows && payRows ? <MonthlyBudget ctx={ctx} sources={sources} stored={stored} today={domain.today} month={query.month} /> : <p role="alert">Income unavailable. Refresh to load the plan.</p>}
+      {currentMonth && <details className="cash-detail"><summary>Payday forecast</summary>
       {domain.paychecks.length === 0 ? (
         <Empty title="Add a paycheck and your bills, and this page will show what's left." action={<Link className="primary tap" href="/setup?step=pay">Add your paycheck</Link>} />
       ) : (
@@ -171,23 +164,7 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
           {domain.cash.nextPeriod.shortfall ? <p className="meta">Shortfall. Projected bills are more than the paycheck.</p> : <p className="ok">The next paycheck covers the bills.</p>}
         </article>
       ) : null}
-      {spending.length > 0 ? (
-        <section>
-          <p className="group-label">Checking outflows this month</p>
-          <div className="group">
-            {spending.map(([name, cents]) => (
-              <div key={name} className="group-pad">
-                <div className="group-row">
-                  <strong>{name}</strong>
-                  <span className="trail nums">{formatCents(cents)}</span>
-                </div>
-                <div className="progress" role="presentation"><span style={{ width: `${Math.round((cents / biggest) * 100)}%` }} /></div>
-              </div>
-            ))}
-          </div>
-        </section>
-      ) : null}
-      </>}
+      </details>}</>}
       {view === "paychecks" ? <PaycheckList items={[...upcoming,...distant]} deposits={futureDeposits} today={domain.today} members={ctx.members.map((member) => ({ id: member.id, display_name: member.display_name }))} /> : null}
       {view === "bills" ? <BillsSection
         today={domain.today}
@@ -219,7 +196,7 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
           </div>
         </>
       ) : null}
-      {view === "budget" && <>
+      {view === "budget" && currentMonth && domain.goals.length>0 && <>
       <p className="group-label">Goals</p>
       {domain.goals.length === 0 ? <Empty title="A money goal will show its progress here." /> : (
         <div className="group">
